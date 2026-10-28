@@ -1,0 +1,24 @@
+scrubreel
+Copyright (c) 2026 Josh Kirk
+
+This package is derived in part from activeframe
+(https://github.com/activetheory/activeframe), Copyright (c) 2026 Active
+Theory, released under the MIT License. The derived portions are:
+
+- the `.reel` container layout (raw encoded samples, a JSON header, a uint32
+  LE header offset) and the frame-accurate WebCodecs decode strategy, in
+  src/container.ts, src/format.ts and src/decoder.ts;
+- the per-codec ffmpeg argument lists and the mp4box sample extraction in
+  src/encoder/codecs.ts and src/encoder/mux.ts.
+
+The remainder, which is the progressive byte source (src/source.ts), the decode worker
+and its client (src/worker.ts, src/session.ts, src/handle.ts,
+src/handoff.ts), the ladder picker (src/manifest.ts), the support probe
+(src/support.ts), the planner (src/plan.ts), the canvas sink (src/sink.ts),
+the ladder encoder and CLI, the Vite plugin and the test kit, is original
+work. docs/upstream.md catalogues every divergence from activeframe.
+
+Upstream's MIT License is archived verbatim at LICENSES/activeframe-MIT.txt,
+retrieved 2026-09-04 from activetheory/activeframe at commit
+686d12303995a48821073330d206a85da8ec22f6 (blob
+2def1626c36672edab46107a5125e5847e01079f, verified against the local copy).
