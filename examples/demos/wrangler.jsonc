@@ -1,0 +1,22 @@
+// Cloudflare Workers: the built `dist` as static assets, and `pnpm ship` builds
+// and uploads it (after `pnpm media`, since the reels are generated, not
+// committed). Every reel is under the 25 MiB per-file limit. Workers Static
+// Assets answers a Range request with a 200 and the whole file, which would
+// degrade every reel here to a whole-file load and leave the Smart seek page
+// nothing to show, so the reels, and only the reels, go through worker.ts,
+// which cuts real 206s out of the asset; docs/hosting.md says where to put the
+// bytes on a site that would rather not run a Worker for them.
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "scrubreel-demos",
+	"compatibility_date": "2025-09-01",
+	"main": "worker.ts",
+	"assets": {
+		"directory": "./dist",
+		"binding": "ASSETS",
+		// Everything else is answered from the assets without a Worker being run.
+		"run_worker_first": ["/reels/*", "/reels-product/*"],
+		"html_handling": "auto-trailing-slash",
+		"not_found_handling": "none"
+	}
+}

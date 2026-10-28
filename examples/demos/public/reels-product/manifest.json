@@ -1,0 +1,40 @@
+{
+  "reels": [
+    {
+      "id": "product",
+      "poster": "product-poster.png?v=00a4b82a",
+      "posterEnd": "product-poster-end.png?v=5678402b",
+      "width": 640,
+      "height": 800,
+      "posters": [
+        {
+          "width": 640,
+          "height": 800,
+          "poster": "product-poster.png?v=00a4b82a",
+          "posterEnd": "product-poster-end.png?v=5678402b"
+        }
+      ],
+      "variants": [
+        {
+          "width": 640,
+          "height": 1600,
+          "codec": "av1",
+          "gop": 4,
+          "file": "product-640-av1.reel?v=6727e2e6",
+          "bytes": 1296780,
+          "alpha": "stacked"
+        },
+        {
+          "width": 640,
+          "height": 1600,
+          "codec": "h264",
+          "gop": 4,
+          "file": "product-640-h264.reel?v=36666079",
+          "bytes": 1465079,
+          "alpha": "stacked"
+        }
+      ],
+      "alpha": "stacked"
+    }
+  ]
+}

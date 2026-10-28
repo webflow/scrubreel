@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>Loop Studio</title>
+		<meta
+			name="description"
+			content="A studio site that scrolls forever without hijacking the browser: plain DOM, one coordinate, and a footer that is the hero."
+		/>
+		<!-- A demo of a technique, not a studio: keep it out of search. -->
+		<meta name="robots" content="noindex" />
+		<link
+			rel="icon"
+			href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='5.5' fill='none' stroke='%2317160f' stroke-width='2.4'/%3E%3C/svg%3E"
+		/>
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link
+			rel="stylesheet"
+			href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap"
+		/>
+		<script type="module">(function(){let e=document.createElement(`link`).relList;if(e&&e.supports&&e.supports(`modulepreload`))return;for(let e of document.querySelectorAll(`link[rel="modulepreload"]`))n(e);new MutationObserver(e=>{for(let t of e)if(t.type===`childList`)for(let e of t.addedNodes)e.tagName===`LINK`&&e.rel===`modulepreload`&&n(e)}).observe(document,{childList:!0,subtree:!0});function t(e){let t={};return e.integrity&&(t.integrity=e.integrity),e.referrerPolicy&&(t.referrerPolicy=e.referrerPolicy),t.credentials=e.crossOrigin===`use-credentials`?`include`:e.crossOrigin===`anonymous`?`omit`:`same-origin`,t}function n(e){if(e.ep)return;e.ep=!0;let n=t(e);fetch(e.href,n)}})();function e(e,t){if(!(t>0)||!Number.isFinite(e))return 0;let n=e%t;return n<0?n+t:n}function t(e,t,n=4){if(!(t>0)||!Number.isFinite(e))return 0;let r=e-Math.floor(n/2)*t;return Math.abs(r)<=t/2?0:-Math.round(r/t)*t}function n(t,n,r){let i=e(n-t,r);return i>r/2?i-r:i}var r=e=>e!==void 0&&e>0?e:1/0,i=150,a=50,o=.4,s=2,c=.1,l=2,u=2e3,d=1/20,f=150,p=(e,t,n,r)=>t+(e-t)*Math.exp(-n*r);function m(e){if(`scrollTop`in e){let t=e;return{read:()=>t.scrollTop,write:e=>t.scrollTo({top:e,behavior:`instant`}),max:()=>t.scrollHeight-t.clientHeight,target:t}}let t=e;return{read:()=>t.scrollY,write:e=>t.scrollTo({top:e,behavior:`instant`}),max:()=>{let e=t.document;return(e.scrollingElement??e.documentElement).scrollHeight-e.documentElement.clientHeight},target:t}}function h(e,t){let n=3200,r=`scrollTop`in e?`height:${n}%`:`height:calc(${n} * 1vh);height:calc(${n} * 1lvh)`,i=(t.ownerDocument??document).createElement(`div`);return i.setAttribute(`aria-hidden`,`true`),i.setAttribute(`data-runway`,``),i.style.cssText=`width:0;margin:0;padding:0;border:0;flex:0 0 auto;pointer-events:none;${r}`,t.append(i),i}function g(e){if(`scrollTop`in e)return e;let t=e.document?.body;if(!t)throw Error(`RunwayScroll: no document body yet — construct it after the DOM.`);return t}function _(e){return`scrollTop`in e?e.ownerDocument?.defaultView??null:e}function v(e,t){if(!t)return null;let n=`scrollTop`in e?null:e.document;if(!n||t!==n.body)throw Error("RunwayScroll: `content` is `document.body`, with the window as the scroller.");if(n.compatMode!==`CSS1Compat`)throw Error("RunwayScroll: `content` needs a document in standards mode.");return t}function y(e,t,n,...r){let i=t.style;e.push([t,n,i.getPropertyValue(n),i.getPropertyPriority(n)]);for(let e of r)i.setProperty(n,e,`important`)}function b(e){for(let[t,n,r,i]of e.reverse())r?t.style.setProperty(n,r,i):t.style.removeProperty(n)}function x(e){let t=[],n=e.ownerDocument.documentElement;return y(t,n,`height`),y(t,n,`overflow-x`,`auto`),y(t,n,`overflow-y`,`auto`),y(t,e,`position`,`sticky`),y(t,e,`top`,`0`),y(t,e,`height`,`100vh`,`100lvh`),y(t,e,`min-height`,`0`),y(t,e,`max-height`,`none`),y(t,e,`margin-top`,`0`),y(t,e,`margin-bottom`,`0`),y(t,e,`overflow-x`,`hidden`),y(t,e,`overflow-y`,`hidden`),y(t,e,`overflow-anchor`,`none`),t}var S=class{#e;#t;#n;#r;#i;#a;#o=null;#s=[];#c=0;#l=null;#u=NaN;#d=0;#f=0;#p=null;#m=800;#h=0;#g=0;#_=0;#v=0;#y=!1;#b=!1;#x=null;#S=null;#C=0;#w=!1;#T=!1;#E=0;#D=!1;#O=0;#k=0;#A=0;#j=0;#M;constructor(e={}){this.#e={ease:r(e.ease),maxVhPerS:r(e.maxVhPerS),backlogVh:r(e.backlogVh)},this.#n=e.frame;let t=e.scroller??window;this.#i=v(t,e.content),this.#t=m(t),this.#a=_(t),this.#i?(this.#l=this.#t.read(),this.#s=x(this.#i),this.#r=null):this.#r=h(t,g(t)),this.#h=this.#g=this.#_=this.#v=this.#t.read(),this.#O=this.#k=performance.now();let n=this.#t.target;if(n.addEventListener(`scroll`,this.#N,{passive:!0}),n.addEventListener(`touchstart`,this.#P,{passive:!0}),n.addEventListener(`touchend`,this.#F,{passive:!0}),n.addEventListener(`touchcancel`,this.#F,{passive:!0}),n.addEventListener(`pointercancel`,this.#F,{passive:!0}),this.#i?.addEventListener(`scroll`,this.#I,{passive:!0}),typeof ResizeObserver<`u`){if(this.#i){this.#o=new ResizeObserver(this.#R);for(let e of Array.from(this.#i.children))this.#o.observe(e)}else this.#r&&(this.#o=new ResizeObserver(e=>{let t=e[e.length-1]?.contentRect.height;t!==void 0&&this.#V(t/4)}),this.#o.observe(this.#r))}this.#a?.addEventListener(`resize`,this.#L),this.#i?this.#R():this.#r&&this.#V(this.#r.getBoundingClientRect().height/4),this.#Y(),this.#j=requestAnimationFrame(this.#J)}destroy(){let e=this.#i&&this.#f>0?this.tPx:null;cancelAnimationFrame(this.#j),clearTimeout(this.#M),this.#o?.disconnect(),this.#a?.removeEventListener(`resize`,this.#L);let t=this.#t.target;t.removeEventListener(`scroll`,this.#N),t.removeEventListener(`touchstart`,this.#P),t.removeEventListener(`touchend`,this.#F),t.removeEventListener(`touchcancel`,this.#F),t.removeEventListener(`pointercancel`,this.#F),this.#i?.removeEventListener(`scroll`,this.#I),this.#r?.remove(),b(this.#s),e!==null&&this.#t.write(e)}get t(){return this.#X(this.#v)}get tPx(){return e(this.#v,this.#f)}get rawScroll(){return this.#h}get period(){return this.#f}get lapVh(){return this.#m}get touching(){return this.#w}scrollTo(r){if(!(this.#f>0))return;this.#S=null,this.#x=null,this.#U(t(this.#h,this.#f));let i=e(this.#_,this.#f),a=e(r,this.#m)/this.#m*this.#f,o=this.#h-this.#_;this.#t.write(this.#h+n(i,a,this.#f)),this.#h=this.#t.read(),this.#g=this.#h,this.#_=this.#h-o,this.#v=this.#_,this.#Y()}scrollToPx(e){this.#f>0&&this.scrollTo(e/this.#f*this.#m)}#N=()=>{this.#h=this.#t.read(),this.#O=performance.now()};#P=()=>{this.#w=!0,this.#T=!0,this.#x=null};#F=()=>{this.#w=!1};#I=()=>{let e=this.#i;if(!e||!(this.#f>0))return;let t=e.scrollTop;Math.abs(t-this.#d)<=1||(this.#w?this.#u=NaN:this.scrollToPx(t))};#L=()=>{clearTimeout(this.#M),this.#M=setTimeout(()=>{this.#i?this.#R():this.#r&&this.#V(this.#r.getBoundingClientRect().height/4)},f)};#R=()=>{let e=this.#i;e&&(this.#c=e.clientHeight,this.#V(e.scrollHeight-this.#c))};#z(e){(this.#i?.ownerDocument.documentElement)?.style.setProperty(`height`,`${4*e}px`,`important`)}#B(e){this.#f=e,this.#i&&this.#c>0&&(this.#m=e/this.#c*100)}#V(e){if(e>0){if(this.#f>0&&Math.abs(e-this.#f)>s){this.#p=e,this.#i||this.#H();return}if(this.#p=null,!this.#y&&this.#i&&(this.#z(e),this.#l!==null&&this.#t.read()!==this.#l&&(this.#t.write(this.#l),this.#h=this.#g=this.#_=this.#v=this.#t.read()),this.#l=null),this.#B(e),!this.#y){this.#y=!0;let n=this.#t.read(),r=t(n,e),i=this.#U(r);Math.abs(i-r)>1&&(this.#S=n+r,this.#C=this.#h)}}}#H(){if(this.#p===null||this.#w)return;let t=this.#p;this.#p=null;let n=e(this.#_,this.#f),r=this.#h-this.#_,i=this.#i?this.#x===null?Math.min(n,t):e(this.#x,t):n/this.#f*t;this.#i&&this.#z(t),this.#B(t),this.#t.write(t*2+i+r),this.#h=this.#t.read(),this.#g=this.#h,this.#_=this.#h-r,this.#v=this.#_}#U(e){if(!e)return 0;let t=this.#t.read();this.#t.write(t+e),this.#h=this.#t.read();let n=this.#h-t;return this.#g+=n,this.#_+=n,this.#v+=n,n}#W(){let e=this.#h-this.#_;Math.abs(e)<=1||(this.#t.write(this.#h-e),this.#h=this.#t.read(),this.#g=this.#h)}#G(e){let t=(e-this.#k)/1e3;return this.#k=e,!(t>0)||!(this.#f>0)?0:((this.#h-this.#g)/t<-10*this.#f&&this.#h<this.#f&&(this.#D=!0),t)}#K(){return this.#y&&this.#h<=0&&this.#D&&this.#S===null&&!this.#w}#q(){if(!this.#y||!(this.#f>0)||this.#S!==null)return;let e=t(this.#h,this.#f);if(!e||this.#h<=0&&this.#D)return;if(this.#w){this.#U(e);return}let n=Math.max(this.#f*c,this.#E*l);(this.#h<n||this.#h>this.#t.max()-n)&&this.#U(e)}#J=e=>{this.#j=requestAnimationFrame(this.#J);let r=this.#A?Math.min((e-this.#A)/1e3,d):1/60;if(this.#A=e,!(this.#f>0))return;let s=this.#G(e);this.#K()&&(this.#D=!1,this.scrollTo(0)),this.#S!==null&&!this.#w&&(Math.abs(this.#h-this.#C)>1?this.#S=null:(this.#U(this.#S-this.#h),Math.abs(this.#S-this.#h)<=1?this.#S=null:this.#C=this.#h)),this.#y&&this.#S===null&&!this.#w&&this.#v===this.#_&&e-this.#O>(this.#T?i:a)&&(this.#D=!1,this.#T=!1,this.#E=0,this.#b=!0,this.#H(),this.#W(),this.#U(t(this.#h,this.#f)));let c=Math.round((this.#h-this.#_)/this.#f);c&&(this.#_+=c*this.#f,this.#v+=c*this.#f);let l=this.#f/this.#m,f=!this.#w,m=this.#h-this.#g;this.#g=this.#h,this.#E=Math.max(this.#E,Math.abs(m)),this.#_+=m;let h=this.#i!==null&&f&&Math.abs(m)>this.#c,g=h&&!this.#b&&!this.#T,_=g||h&&s>0&&Math.abs(m)/s>u*l;if(g?(this.#x=this.#h,this.#R(),this.#p!==null&&(this.#z(this.#p),this.#B(this.#p),this.#p=null)):m&&(this.#x=null),f&&!_&&m&&this.#e.backlogVh!==1/0){let e=this.#e.backlogVh*l,t=this.#_-this.#v;t>e?this.#_=this.#v+e:t<-e&&(this.#_=this.#v-e)}this.#q();let v=this.#v,y=this.#_-this.#v;if(this.#v=_||this.#e.ease===1/0||Math.abs(y)<o?this.#_:p(this.#v,this.#_,this.#e.ease,r),f&&!_&&this.#e.maxVhPerS!==1/0){let e=this.#v-v,t=this.#e.maxVhPerS*l*r;Math.abs(e)>t&&(this.#v=v+Math.sign(e)*t)}let b=this.#X(this.#v),x=r>0?n(this.#X(v),b,this.#m)/r:0;this.#Y(),this.#n?.({t:b,velocity:x,dt:r})};#Y(){let t=this.#i;if(!t||!(this.#f>0))return;let n=e(this.#v,this.#f);n!==this.#u&&(this.#u=n,t.scrollTo({top:n,behavior:`instant`}),this.#d=t.scrollTop,this.#R())}#X(t){return e(t,this.#f)/this.#f*this.#m}},C=`runway-probe-style`,w=`runway:probe-seat`,T=150,E=(e,t,n)=>Math.min(n,Math.max(t,e)),D=`
+.runway-probe{--inset: 0.5rem;position:fixed;bottom:0;left:0;z-index:2147483000;display:grid;width:160px;height:min(460px,74vh);grid-template-rows:auto 1fr auto;grid-template-columns:1fr 24px;gap:10px 8px;padding:10px;border:1px solid rgba(255,255,255,.07);border-radius:3px;background:rgba(16,21,18,.86);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#b9c4bd;box-sizing:border-box;pointer-events:none}
+.runway-probe *{box-sizing:border-box}
+.runway-probe--shut{display:none}
+.runway-probe--placed{top:var(--y);bottom:auto;left:var(--x)}
+.runway-probe .heads{display:flex;justify-content:space-between;grid-column:1/-1;margin:0 0 -8px;padding:0 0 8px;color:#6f7d74;font-size:8px;letter-spacing:.18em;text-transform:uppercase;white-space:nowrap;pointer-events:auto;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.runway-probe--held .heads{cursor:grabbing}
+.runway-probe .track{position:relative;min-height:0;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.015)}
+.runway-probe .bands{position:absolute;inset:0;overflow:hidden}
+.runway-probe .band{position:absolute;right:0;left:0;top:calc(var(--top) * 100%);display:flex;height:calc(var(--size) * 100%);align-items:flex-start;padding:3px 0 0 5px}
+.runway-probe .band+.band{border-top:1px solid rgba(255,255,255,.07)}
+.runway-probe .band--live{background:rgba(127,231,196,.11)}
+.runway-probe .tag{color:#5e6b62;font-size:8px;letter-spacing:.05em}
+.runway-probe .band--live .tag{color:#9fe9d0}
+.runway-probe .line{position:absolute;top:calc(var(--p, 0) * 100%);right:-3px;left:-3px;height:2px;background:#7fe7c4}
+.runway-probe .foot{display:flex;align-items:center;justify-content:space-between;gap:8px;grid-column:1/-1}
+.runway-probe .readout{color:#6f7d74;font-size:8px;letter-spacing:.04em}
+`;function O(){if(document.getElementById(C))return;let e=document.createElement(`style`);e.id=C,e.textContent=D,document.head.append(e)}function k(e,t={}){O();let n=t.sections??`section`,r=t.labelOf??((e,t)=>e.id||e.dataset.reel||String(t+1)),i=document.createElement(`div`);i.className=`runway-probe`,i.setAttribute(`aria-hidden`,`true`),i.innerHTML=`
+		<div class="heads"><span>Fold</span><span>Runway</span></div>
+		<div class="track"><div class="bands"></div><div class="line"></div></div>
+		<div class="track"><div class="bands">${Array.from({length:4},()=>`<div class="band"></div>`).join(``)}</div><div class="line"></div></div>
+		<div class="foot">
+			<div class="readout"></div>
+		</div>`,document.body.append(i);let a=i.querySelector(`.heads`),[o,s]=Array.from(i.querySelectorAll(`.bands`)),[c,l]=Array.from(i.querySelectorAll(`.line`)),u=i.querySelector(`.readout`),d=Array.from(s.children);d.forEach((e,t)=>{e.style.setProperty(`--top`,`${t/4}`),e.style.setProperty(`--size`,`${1/4}`)});let f=[],p=[],m=[],h=[],g=-1,_=()=>{let e=Array.from(document.querySelectorAll(n));if((e.length!==f.length||e.some((e,t)=>e!==f[t]))&&(f=e,m=f.map(r),o.replaceChildren(),p=f.map((e,t)=>{let n=document.createElement(`div`);n.className=`band`;let r=document.createElement(`span`);return r.className=`tag`,r.textContent=m[t],n.append(r),o.append(n),n}),g=-1),!f.length)return;let t=f.map(e=>e.getBoundingClientRect()),i=t[0].top,a=t[t.length-1].bottom-i;a>0&&(h=t.map(e=>(e.top-i)/a),p.forEach((e,t)=>{let n=h[t],r=t+1<h.length?h[t+1]:1;e.style.setProperty(`--top`,`${n}`),e.style.setProperty(`--size`,`${r-n}`)}))};_();let v=typeof ResizeObserver<`u`?new ResizeObserver(_):null,y=null,b=()=>{let e=f[0]?.parentElement??null;e!==y&&(y&&v?.unobserve(y),y=e,y&&v?.observe(y))};b(),document.fonts?.ready.then(()=>{_(),b()});let x=-1,S=``,C=0,D=()=>{C=requestAnimationFrame(D);let t=e.period;if(!(t>0)||!p.length)return;let n=e.t,r=n/e.lapVh;c.style.setProperty(`--p`,`${r}`);let i=0;for(let e=0;e<h.length;e++)r>=h[e]&&(i=e);i!==g&&(p[g]?.classList.remove(`band--live`),p[i]?.classList.add(`band--live`),g=i);let a=e.rawScroll;l.style.setProperty(`--p`,`${a/(t*4)}`);let o=E(Math.floor(a/t),0,3);o!==x&&(d[x]?.classList.remove(`band--live`),d[o].classList.add(`band--live`),x=o);let s=`${Math.round(n)}vh · ${m[i]??``} · ${o+1}/4`;s!==S&&(u.textContent=s,S=s)};C=requestAnimationFrame(D);let k=null,A=(e,t)=>{let{width:n,height:r}=i.getBoundingClientRect();return{x:E(e,0,Math.max(0,innerWidth-n)),y:E(t,0,Math.max(0,innerHeight-r))}},j=()=>{k&&(i.classList.add(`runway-probe--placed`),i.style.setProperty(`--x`,`${k.x}px`),i.style.setProperty(`--y`,`${k.y}px`))};try{let e=JSON.parse(sessionStorage.getItem(w)??`null`);e&&Number.isFinite(e.x)&&Number.isFinite(e.y)&&(k=A(e.x,e.y),j())}catch{}a.addEventListener(`pointerdown`,e=>{if(e.button!==0)return;let t=i.getBoundingClientRect();k={x:t.left,y:t.top},j(),i.classList.add(`runway-probe--held`);let n=e.clientX-t.left,r=e.clientY-t.top;a.setPointerCapture(e.pointerId);let o=e=>{k=A(e.clientX-n,e.clientY-r),j()},s=()=>{i.classList.remove(`runway-probe--held`),a.releasePointerCapture(e.pointerId),a.removeEventListener(`pointermove`,o),a.removeEventListener(`pointerup`,s),a.removeEventListener(`pointercancel`,s);try{sessionStorage.setItem(w,JSON.stringify(k))}catch{}};a.addEventListener(`pointermove`,o),a.addEventListener(`pointerup`,s),a.addEventListener(`pointercancel`,s),e.preventDefault()});let M,N=()=>{k&&(k=A(k.x,k.y),j()),clearTimeout(M),M=setTimeout(_,T)};addEventListener(`resize`,N);let P=e=>{e.key!=="`"||e.metaKey||e.ctrlKey||e.altKey||e.target?.closest?.(`input, textarea, [contenteditable]`)||i.classList.toggle(`runway-probe--shut`)};return addEventListener(`keydown`,P),{destroy(){cancelAnimationFrame(C),clearTimeout(M),v?.disconnect(),removeEventListener(`resize`,N),removeEventListener(`keydown`,P),i.remove()}}}var A=.86,j=e=>document.getElementById(e),M=j(`lap`),N=j(`progress`),P=j(`hero`).cloneNode(!0);P.removeAttribute(`id`),j(`seam`).append(P);var F=[],I=0,L=new S({content:document.body,frame:({t:e})=>{if(!(I>0))return;N.style.transform=`scaleX(${e/L.lapVh})`;let t=L.tPx,n=t+I*A;for(let e of F){let r=e.pinned||e.top<n&&e.bottom>t;r!==e.live&&(e.live=r,e.el.classList.toggle(`is-live`,r))}}});function R(){I=document.body.clientHeight;let e=M.getBoundingClientRect();I>0&&e.height>0&&(F=Array.from(document.body.querySelectorAll(`[data-enter]`),t=>{let n=t.getBoundingClientRect(),r=n.top-e.top;return{el:t,top:r,bottom:r+n.height,live:t.classList.contains(`is-live`),pinned:t.classList.contains(`hero`)}}))}R(),new ResizeObserver(R).observe(M),document.fonts?.ready.then(R),k(L,{sections:`#lap > section`});for(let e of Array.from(document.querySelectorAll(`[data-to]`)))e.addEventListener(`click`,()=>{let t=document.getElementById(e.dataset.to??``);t&&L.scrollToPx(t.getBoundingClientRect().top-M.getBoundingClientRect().top)});</script>
+		<style>:root{--ground:#f3f0e9;--ink:#17160f;--muted:#6b665c;--faint:#a39d91;--ph:#dcd8cf;--rule:#e1ddd4;--accent:#e2542c;--slab:"Zilla Slab", "Rockwell", "Roboto Slab", Georgia, serif;--sans:"IBM Plex Sans", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;--mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;--gutter:clamp(20px, 4vw, 48px);--nav:58px;--enter:.76s cubic-bezier(.2, .7, .15, 1);--leave:.24s ease-out}*{box-sizing:border-box}html{background:var(--ground);color:var(--ink);overscroll-behavior:none;scrollbar-width:none}html::-webkit-scrollbar{display:none}body{font-family:var(--sans);-webkit-font-smoothing:antialiased;margin:0;font-size:17px;line-height:1.55}.seam{height:100lvh;overflow:hidden}.wrap{width:min(1200px, 100% - 2 * var(--gutter));margin-inline:auto}.nav{z-index:3;height:var(--nav);padding:0 var(--gutter);background:color-mix(in srgb, var(--ground) 86%, transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);justify-content:space-between;align-items:center;display:flex;position:fixed;top:0;left:0;right:0}.nav button{color:inherit;font:inherit;cursor:pointer;background:0 0;border:0;padding:0}.nav button:focus-visible{outline:2px solid var(--accent);outline-offset:4px}.mark{font-family:var(--slab);font-size:20px;font-weight:700}.links{gap:26px;font-size:14px;font-weight:500;display:flex}.links button:hover{color:var(--accent)}.progress{background:var(--rule);height:2px;position:absolute;bottom:0;left:0;right:0}.progress i{background:var(--accent);transform-origin:0;height:100%;display:block;transform:scaleX(0)}@media (width<=640px){.links{display:none}}section{padding:clamp(120px,15vw,220px) 0}.eyebrow{font-family:var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);gap:18px;margin:0 0 22px;font-size:12px;display:flex}.eyebrow b{color:var(--accent);font-weight:500}.slab{font-family:var(--slab);letter-spacing:-.02em;margin:0 0 28px;font-size:clamp(2.6rem,7.2vw,6.4rem);font-weight:700;line-height:.95}.slab>span{margin-bottom:-.1em;padding-bottom:.1em;display:block;overflow:hidden}.slab>span>span{transition:transform var(--leave);display:block;transform:translateY(110%)}.slab>span:nth-child(2)>span{--l:1}.slab>span:nth-child(3)>span{--l:2}.is-live .slab>span>span{transition:transform var(--enter);transition-delay:calc(var(--l,0) * 80ms);transform:none}.slab.small{margin-bottom:14px;font-size:2rem}.rise,.card,.person{opacity:0;transition:opacity var(--leave), transform var(--leave);transform:translateY(24px)}.is-live .rise,.card.is-live,.is-live .person{opacity:1;transition:opacity var(--enter), transform var(--enter);transition-delay:calc(.14s + var(--i,0) * 90ms);transform:none}.ph{background:var(--ph);clip-path:inset(100% 0 0);transition:clip-path var(--leave);border-radius:6px}.is-live .ph{clip-path:inset(0);transition:clip-path var(--enter);transition-delay:calc(60ms + var(--i,0) * 90ms)}.cols{grid-template-columns:1fr 1fr;gap:32px 48px;max-width:64rem;display:grid}.cols.three{grid-template-columns:repeat(3,1fr);max-width:none}.cols p{color:var(--muted);margin:0;font-size:clamp(1.02rem,1.4vw,1.2rem)}.cols p.lead{color:var(--ink)}@media (width<=800px){.cols,.cols.three{grid-template-columns:1fr}}.hero{padding:0}.hero-grid{grid-template-rows:auto 1fr auto;min-height:100lvh;padding:88px 0 22px;display:grid}.hero-main{grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:end;gap:32px 48px;padding:24px 0 40px;display:grid}.hero-main .slab{margin:0}.hero-ph{aspect-ratio:4/5;justify-self:end;width:100%;max-height:56vh}.hero-foot{border-top:1px solid var(--rule);color:var(--muted);flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:12px 28px;padding-top:18px;font-size:14px;display:flex}.mail{color:var(--ink);font-weight:500;text-decoration:none}.mail:hover{color:var(--accent)}.social{gap:18px;margin:0;padding:0;list-style:none;display:flex}@media (width<=800px){.hero-main{grid-template-columns:1fr}.hero-ph{aspect-ratio:16/10;max-height:34vh}}.work{padding-top:0}.pinline{top:var(--nav);z-index:2;border-bottom:1px solid var(--rule);background:color-mix(in srgb, var(--ground) 92%, transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font-family:var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:clamp(120px,15vw,220px);font-size:12px;position:sticky}.pinline .wrap{justify-content:space-between;padding:12px 0;display:flex}.grid{gap:44px var(--gutter);grid-template-columns:1fr 1fr;margin-top:12px;display:grid}.card .ph{aspect-ratio:4/3;margin-bottom:14px}.card h3{font-family:var(--slab);margin:0;font-size:1.5rem;font-weight:600;line-height:1.1}.card p{color:var(--muted);margin:4px 0 0;font-size:14px}@media (width<=640px){.grid{grid-template-columns:1fr}}.service ul{color:var(--muted);margin:0;padding:0;list-style:none}.service li{border-top:1px solid var(--rule);padding:10px 0}.team{grid-template-columns:repeat(4,1fr);gap:24px;margin-top:64px;display:grid}.person{margin:0}.person .ph{aspect-ratio:1;margin-bottom:12px}.person figcaption{color:var(--muted);font-size:14px}.person figcaption b{color:var(--ink);font-weight:500;display:block}@media (width<=640px){.team{grid-template-columns:1fr 1fr}}.quote{margin:0}.quote p{max-width:24ch;font-family:var(--slab);letter-spacing:-.01em;margin:0 0 18px;font-size:clamp(1.6rem,3.6vw,3rem);font-weight:600;line-height:1.15}.quote footer{color:var(--muted);font-size:14px}.logos{flex-wrap:wrap;gap:12px;margin:52px 0 0;padding:0;list-style:none;display:flex}.logos li{background:var(--ph);color:var(--muted);font-family:var(--slab);border-radius:999px;padding:12px 22px;font-weight:600}.contact .lead{max-width:36rem;color:var(--muted);margin:0 0 28px;font-size:clamp(1.02rem,1.4vw,1.2rem)}.button{background:var(--ink);color:var(--ground);border-radius:999px;padding:16px 26px;font-weight:500;text-decoration:none;display:inline-block}.button:hover{background:var(--accent)}@media (prefers-reduced-motion:reduce){.slab>span>span,.is-live .slab>span>span,.rise,.card,.person,.ph,.is-live .rise,.card.is-live,.is-live .person,.is-live .ph{transition:none}}
+</style>
+	</head>
+	<body>
+		<header class="nav">
+			<button class="mark" type="button" data-to="hero">Loop Studio</button>
+			<nav class="links" aria-label="Sections">
+				<button type="button" data-to="work">Work</button>
+				<button type="button" data-to="services">Services</button>
+				<button type="button" data-to="studio">Studio</button>
+				<button type="button" data-to="contact">Contact</button>
+			</nav>
+			<div class="progress" aria-hidden="true"><i id="progress"></i></div>
+		</header>
+
+		<!-- The page, and nothing around it: runway-scroll pins the body to the
+		     screen and scrolls it to the folded coordinate, so this is plain,
+		     in-flow markup. The nav is fixed and a label below is sticky, and
+		     both simply work. -->
+		<main class="lap" id="lap">
+			<!-- The hero, and the footer: main.ts clones this block after the last section. -->
+			<section class="hero" id="hero" data-enter>
+				<div class="wrap hero-grid">
+					<p class="eyebrow">
+						<b>Design &amp; motion studio</b><span>Lisbon, and wherever you are</span>
+					</p>
+					<div class="hero-main">
+						<h1 class="slab">
+							<span><span>Brands, sites</span></span>
+							<span><span>and films that</span></span>
+							<span><span>keep going.</span></span>
+						</h1>
+						<div class="ph hero-ph" aria-hidden="true"></div>
+					</div>
+					<div class="hero-foot">
+						<a class="mail" href="mailto:hello@loopstudio.example">hello@loopstudio.example</a>
+						<ul class="social">
+							<li>Instagram</li>
+							<li>LinkedIn</li>
+							<li>Are.na</li>
+						</ul>
+						<small>&copy; 2026 Loop Studio</small>
+					</div>
+				</div>
+			</section>
+
+			<section class="intro" id="intro" data-enter>
+				<div class="wrap">
+					<p class="eyebrow"><b>01</b><span>Studio</span></p>
+					<h2 class="slab">
+						<span><span>Small studio.</span></span>
+						<span><span>Long attention span.</span></span>
+					</h2>
+					<div class="cols">
+						<p class="rise lead" style="--i: 0">
+							We are nine people making brand systems, websites and product film for founders and
+							teams who ship. We take on six projects a year and stay with each one past the launch.
+						</p>
+						<p class="rise" style="--i: 1">
+							Everything we make is built to be run without us: identities a team can extend, sites
+							that stay fast, films cut to be watched twice.
+						</p>
+					</div>
+				</div>
+			</section>
+
+			<section class="work" id="work">
+				<!-- Sticky, in a page that loops: it holds under the nav for as long as the work does. -->
+				<div class="pinline" aria-hidden="true">
+					<div class="wrap"><span>02 · Selected work</span><span>Six projects</span></div>
+				</div>
+				<div class="wrap" data-enter>
+					<p class="eyebrow"><b>02</b><span>Selected work</span></p>
+					<h2 class="slab">
+						<span><span>Work.</span></span>
+					</h2>
+				</div>
+				<div class="wrap grid">
+					<article class="card" style="--i: 0" data-enter>
+						<div class="ph" aria-hidden="true"></div>
+						<h3>Northwind Energy</h3>
+						<p>Brand system, website</p>
+					</article>
+					<article class="card" style="--i: 1" data-enter>
+						<div class="ph" aria-hidden="true"></div>
+						<h3>Tidewater Ferries</h3>
+						<p>Identity, wayfinding</p>
+					</article>
+					<article class="card" style="--i: 0" data-enter>
+						<div class="ph" aria-hidden="true"></div>
+						<h3>Fieldbook</h3>
+						<p>Product design, launch film</p>
+					</article>
+					<article class="card" style="--i: 1" data-enter>
+						<div class="ph" aria-hidden="true"></div>
+						<h3>Halvorsen Bikes</h3>
+						<p>Website, product film</p>
+					</article>
+					<article class="card" style="--i: 0" data-enter>
+						<div class="ph" aria-hidden="true"></div>
+						<h3>Orbit Roasters</h3>
+						<p>Packaging, website</p>
+					</article>
+					<article class="card" style="--i: 1" data-enter>
+						<div class="ph" aria-hidden="true"></div>
+						<h3>Common Thread</h3>
+						<p>Campaign, titles</p>
+					</article>
+				</div>
+			</section>
+
+			<section class="services" id="services" data-enter>
+				<div class="wrap">
+					<p class="eyebrow"><b>03</b><span>Services</span></p>
+					<h2 class="slab">
+						<span><span>What we do.</span></span>
+					</h2>
+					<div class="cols three">
+						<div class="service rise" style="--i: 0">
+							<h3 class="slab small">
+								<span><span>Brand</span></span>
+							</h3>
+							<ul>
+								<li>Strategy</li>
+								<li>Identity</li>
+								<li>Design systems</li>
+								<li>Guidelines</li>
+							</ul>
+						</div>
+						<div class="service rise" style="--i: 1">
+							<h3 class="slab small">
+								<span><span>Digital</span></span>
+							</h3>
+							<ul>
+								<li>Websites</li>
+								<li>Product design</li>
+								<li>Prototypes</li>
+								<li>Front-end</li>
+							</ul>
+						</div>
+						<div class="service rise" style="--i: 2">
+							<h3 class="slab small">
+								<span><span>Motion</span></span>
+							</h3>
+							<ul>
+								<li>Product film</li>
+								<li>Titles</li>
+								<li>Explainers</li>
+								<li>Social cuts</li>
+							</ul>
+						</div>
+					</div>
+				</div>
+			</section>
+
+			<section class="studio" id="studio">
+				<div class="wrap" data-enter>
+					<p class="eyebrow"><b>04</b><span>Studio</span></p>
+					<h2 class="slab">
+						<span><span>Nine of us,</span></span>
+						<span><span>one room.</span></span>
+					</h2>
+					<div class="cols">
+						<p class="rise lead" style="--i: 0">
+							Founded in 2014 by two designers and an editor. We work from one room in Lisbon and
+							from wherever the project is, and we keep the team small on purpose: the people you
+							meet are the people who do the work.
+						</p>
+						<p class="rise" style="--i: 1">
+							We say no to most things so we can say yes properly. If we take your project, it has
+							our full attention until it is done, and a phone number after.
+						</p>
+					</div>
+				</div>
+				<div class="wrap team" data-enter>
+					<figure class="person" style="--i: 0">
+						<div class="ph square" aria-hidden="true"></div>
+						<figcaption><b>Ana Duarte</b>Creative director</figcaption>
+					</figure>
+					<figure class="person" style="--i: 1">
+						<div class="ph square" aria-hidden="true"></div>
+						<figcaption><b>Tomas Lindqvist</b>Design lead</figcaption>
+					</figure>
+					<figure class="person" style="--i: 2">
+						<div class="ph square" aria-hidden="true"></div>
+						<figcaption><b>Mei Okafor</b>Motion</figcaption>
+					</figure>
+					<figure class="person" style="--i: 3">
+						<div class="ph square" aria-hidden="true"></div>
+						<figcaption><b>Rui Costa</b>Engineering</figcaption>
+					</figure>
+				</div>
+			</section>
+
+			<section class="clients" id="clients" data-enter>
+				<div class="wrap">
+					<p class="eyebrow"><b>05</b><span>Clients</span></p>
+					<blockquote class="quote">
+						<p class="rise" style="--i: 0">
+							&ldquo;They treat a deadline like a design constraint. The site shipped on the day,
+							and it still looks like the day it shipped.&rdquo;
+						</p>
+						<footer class="rise" style="--i: 1">Head of Brand, Northwind Energy</footer>
+					</blockquote>
+					<ul class="logos rise" style="--i: 2">
+						<li>Northwind</li>
+						<li>Tidewater</li>
+						<li>Fieldbook</li>
+						<li>Halvorsen</li>
+						<li>Orbit</li>
+						<li>Common Thread</li>
+					</ul>
+				</div>
+			</section>
+
+			<section class="contact" id="contact" data-enter>
+				<div class="wrap">
+					<p class="eyebrow"><b>06</b><span>Contact</span></p>
+					<h2 class="slab">
+						<span><span>Let&rsquo;s make something</span></span>
+						<span><span>that keeps going.</span></span>
+					</h2>
+					<p class="rise lead" style="--i: 0">
+						Booking from October. Tell us what you are making and when it needs to exist.
+					</p>
+					<a class="button rise" style="--i: 1" href="mailto:hello@loopstudio.example">
+						hello@loopstudio.example
+					</a>
+				</div>
+			</section>
+		</main>
+
+		<!-- The footer: the hero again, so the lap ends on the frame it began on.
+		     One screen of it exactly, because the lap is what the body scrolls
+		     and this must be the last screen of that. -->
+		<div class="seam" id="seam" aria-hidden="true" inert></div>
+
+	</body>
+</html>

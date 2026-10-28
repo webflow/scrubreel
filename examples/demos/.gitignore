@@ -1,0 +1,5 @@
+public/reels/
+public/*.mp4
+public/*.mov
+# What `wrangler dev` keeps between runs.
+.wrangler/
