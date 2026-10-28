@@ -1,0 +1,548 @@
+/**
+ * The seek state machine, against a scripted decoder. See `FakeVideoDecoder`
+ * in ./testing for the three behaviors it models.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ReelDecoder } from './decoder';
+import { SourceCache } from './source';
+import {
+	controlledBody,
+	FakeVideoDecoder,
+	fakeReel,
+	goodTail,
+	installFakeWebCodecs,
+	rangeServer,
+	settle,
+	type FakeReel,
+	type FakeVideoFrame
+} from './testing';
+
+let cache: SourceCache;
+let restoreWebCodecs: () => void;
+
+let urls = 0;
+
+/** Bring a ReelDecoder up over a fully-loaded fake file. */
+async function armed(
+	file: FakeReel = fakeReel({ frameCount: 12, gop: 4, frameLen: 100 }),
+	options: Partial<ConstructorParameters<typeof ReelDecoder>[1]> = {},
+	{ finish = true, hold }: { finish?: boolean; hold?: () => boolean } = {}
+) {
+	const url = `test://af/frame/${urls++}`;
+	const body = controlledBody(file.bytes);
+	cache.openWith(url, undefined, body.input, goodTail(file));
+	if (finish) body.finish();
+	else body.feed(1); // header resolves off the tail either way
+	const frames: number[] = [];
+	const af = new ReelDecoder(
+		url,
+		{
+			process: (frame) => frames.push(frame.timestamp / 41708),
+			...options
+		},
+		{ cache, hold }
+	);
+	await af.ready;
+	const decoder = FakeVideoDecoder.last;
+	return { af, decoder, frames, body, file, url };
+}
+
+beforeEach(() => {
+	vi.useFakeTimers();
+	restoreWebCodecs = installFakeWebCodecs();
+	cache = new SourceCache();
+});
+
+afterEach(() => {
+	vi.useRealTimers();
+	restoreWebCodecs();
+});
+
+describe('readiness', () => {
+	it('resolves once header and decoder are up, before the download completes', async () => {
+		const file = fakeReel({ frameCount: 12, gop: 4, frameLen: 100 });
+		const { af, decoder } = await armed(file, {}, { finish: false });
+		expect(af.frameCount).toBe(12);
+		expect(decoder.state).toBe('configured');
+		expect(decoder.configures).toBe(1);
+		expect(af.diagnostics.totalBytes).toBe(file.bytes.byteLength);
+	});
+
+	it('rejects when no decoder config is supported, instead of hanging', async () => {
+		FakeVideoDecoder.supported = () => false;
+		const file = fakeReel();
+		const url = `test://af/frame/${urls++}`;
+		const body = controlledBody(file.bytes);
+		cache.openWith(url, undefined, body.input, goodTail(file));
+		body.finish();
+		const af = new ReelDecoder(url, { process: () => {} }, { cache });
+		await expect(af.ready).rejects.toThrow(/E5 /);
+		expect(af.state).toBe('failed');
+	});
+});
+
+describe('seeking', () => {
+	it('first request decodes from the nearest key at or before the target', async () => {
+		const { af, decoder, frames } = await armed();
+		af.setFrame(5); // keys at 0,4,8
+		expect(decoder.fed.map((f) => f.timestamp / 41708)).toEqual([4, 5]);
+		expect(decoder.fed[0].type).toBe('key');
+		expect(frames).toEqual([5]);
+		expect(af.shownFrame).toBe(5);
+	});
+
+	it('forward continuation feeds only the gap, never a reset', async () => {
+		const { af, decoder, frames } = await armed();
+		af.setFrame(5);
+		af.setFrame(6); // fed 4,5 → continue with 6 alone
+		af.setFrame(10); // key 8 ahead of fed → jump to 8,9,10
+		expect(decoder.fed.map((f) => f.timestamp / 41708)).toEqual([4, 5, 6, 8, 9, 10]);
+		expect(decoder.configures).toBe(1);
+		expect(decoder.resets).toBe(0);
+		expect(frames).toEqual([5, 6, 10]);
+	});
+
+	it('repeat and in-flight requests are deduped', async () => {
+		const { af, decoder } = await armed();
+		af.setFrame(5);
+		const fed = decoder.fed.length;
+		af.setFrame(5);
+		af.setFrame(5.2); // rounds to the same index
+		expect(decoder.fed.length).toBe(fed);
+	});
+
+	it('backward seek under reset abandons the queue and reconfigures', async () => {
+		FakeVideoDecoder.mode = 'queue';
+		const { af, decoder, frames } = await armed(undefined, { backwardSeek: 'reset' });
+		af.setFrame(5);
+		expect(decoder.decodeQueueSize).toBe(2);
+		af.setFrame(2);
+		expect(decoder.resets).toBe(1);
+		expect(decoder.configures).toBe(2);
+		expect(decoder.fed.map((f) => f.timestamp / 41708)).toEqual([4, 5, 0, 1, 2]);
+		decoder.deliver();
+		expect(frames).toEqual([2]);
+		expect(af.diagnostics.stats.dropped).toBe(2); // 0 and 1; 4/5 died in the reset
+	});
+
+	it('backward seek under resync feeds the key range on top of the queue', async () => {
+		FakeVideoDecoder.mode = 'queue';
+		const { af, decoder, frames } = await armed(undefined, { backwardSeek: 'resync' });
+		af.setFrame(5);
+		af.setFrame(2);
+		expect(decoder.resets).toBe(0);
+		expect(decoder.configures).toBe(1);
+		expect(decoder.fed.map((f) => f.timestamp / 41708)).toEqual([4, 5, 0, 1, 2]);
+		decoder.deliver();
+		expect(frames).toEqual([2]);
+		// 4 and 5 now reach the output and are dropped alongside 0 and 1.
+		expect(af.diagnostics.stats.dropped).toBe(4);
+	});
+
+	it('superseded outputs are dropped, never displayed', async () => {
+		FakeVideoDecoder.mode = 'queue';
+		const { af, decoder, frames } = await armed();
+		af.setFrame(5);
+		af.setFrame(9); // key 8: feeds 8,9 on top
+		decoder.deliver(2); // 4,5, stale
+		expect(frames).toEqual([]);
+		decoder.deliver(); // 8 stale, 9 lands
+		expect(frames).toEqual([9]);
+		expect(af.diagnostics.stats.dropped).toBe(3);
+	});
+
+	it('a request for the frame on show cancels the one still pending', async () => {
+		FakeVideoDecoder.mode = 'queue';
+		const { af, decoder, frames } = await armed();
+		af.setFrame(3);
+		decoder.deliver();
+		expect(frames).toEqual([3]);
+		af.setFrame(9); // key 8: feeds 8,9 on top
+		af.setFrame(3); // back before 9 lands
+		expect(af.diagnostics.pending).toBe(null);
+		decoder.deliver();
+		expect(frames).toEqual([3]);
+		expect(af.shownFrame).toBe(3);
+		expect(af.requestedFrame).toBe(3);
+		// A request for the pending frame still leaves its decode alone.
+		af.setFrame(5);
+		const fed = decoder.fed.length;
+		af.setFrame(5);
+		expect(decoder.fed.length).toBe(fed);
+		decoder.deliver();
+		expect(frames).toEqual([3, 5]);
+	});
+});
+
+describe('the deferred drain (A9)', () => {
+	it('flushes a frame the decoder holds once it has gone idle', async () => {
+		FakeVideoDecoder.mode = 'hold';
+		const { af, decoder, frames } = await armed();
+		af.setFrame(4); // exactly a key: one chunk fed, nothing emitted
+		expect(frames).toEqual([]);
+		await vi.advanceTimersByTimeAsync(60);
+		expect(decoder.flushes).toBe(1);
+		expect(frames).toEqual([4]);
+		expect(af.shownFrame).toBe(4);
+	});
+
+	it('leaves the stream position alone while the queue is still busy', async () => {
+		FakeVideoDecoder.mode = 'queue';
+		const { af, decoder, frames } = await armed();
+		af.setFrame(5);
+		await vi.advanceTimersByTimeAsync(60);
+		expect(decoder.flushes).toBe(0); // queue non-empty: rescheduled, not flushed
+		decoder.deliver();
+		expect(frames).toEqual([5]);
+		await vi.advanceTimersByTimeAsync(120);
+		expect(decoder.flushes).toBe(0); // nothing pending once delivered
+	});
+
+	it('a flush clears the fed position so the next request takes the key path', async () => {
+		FakeVideoDecoder.mode = 'hold';
+		const { af, decoder } = await armed();
+		af.setFrame(4);
+		await vi.advanceTimersByTimeAsync(60);
+		af.setFrame(5); // after a flush this must start at key 4, not continue at 5
+		expect(decoder.fed.map((f) => f.timestamp / 41708)).toEqual([4, 4, 5]);
+	});
+});
+
+describe('events and bookkeeping', () => {
+	it('reports the requested frame, and fires shown after the frame is closed', async () => {
+		const { af, frames } = await armed();
+		const shown: number[] = [];
+		let closedWhenShown: boolean | null = null;
+		const seen: FakeVideoFrame[] = [];
+		af.on('shown', (index) => {
+			shown.push(index);
+			closedWhenShown = seen[seen.length - 1]?.closed ?? null;
+		});
+		af.setFrame(5.4);
+		expect(af.requestedFrame).toBe(5);
+		expect(frames).toEqual([5]);
+		expect(shown).toEqual([5]);
+		expect(closedWhenShown).not.toBe(false);
+		af.setFrame(99);
+		expect(af.requestedFrame).toBe(11); // clamped to the grid
+	});
+
+	it('walks ready → disposed through the state event', async () => {
+		const { af } = await armed();
+		const states: string[] = [];
+		af.on('state', (state) => states.push(state));
+		expect(af.state).toBe('ready');
+		af.dispose();
+		expect(states).toEqual(['disposed']);
+		expect(af.state).toBe('disposed');
+	});
+});
+
+describe('progressive catch-up', () => {
+	it('clamps a request past the watermark and catches up as bytes land', async () => {
+		const file = fakeReel({ frameCount: 12, gop: 4, frameLen: 100 });
+		const { af, body, frames } = await armed(file, {}, { finish: false });
+		body.feed(600); // frames 0..5 down (frame 0 partial from armed's 1 byte + 599)
+		await settle();
+		expect(af.diagnostics.decodableThrough).toBe(5);
+
+		af.setFrame(10);
+		expect(frames).toEqual([5]); // the furthest decodable frame stands in
+		expect(af.diagnostics.deferred).toBe(10);
+
+		body.finish();
+		await settle();
+		expect(frames).toEqual([5, 10]); // re-issued by the watermark, no new request
+		expect(af.shownFrame).toBe(10);
+		expect(af.diagnostics.deferred).toBeNull();
+	});
+
+	it('unheld, it shows each frame it can as bytes land: the footage moving on its own', async () => {
+		const file = fakeReel({ frameCount: 12, gop: 4, frameLen: 100 });
+		const { af, body, frames } = await armed(file, {}, { finish: false });
+		body.feed(600); // frames 0..5 down
+		await settle();
+
+		af.setFrame(10);
+		body.feed(300); // through frame 8
+		await settle();
+		expect(frames).toEqual([5, 8]);
+
+		body.finish();
+		await settle();
+		expect(frames).toEqual([5, 8, 10]);
+	});
+
+	it('held, it keeps the frame on show and cuts to the one asked for once it can', async () => {
+		const file = fakeReel({ frameCount: 12, gop: 4, frameLen: 100 });
+		let hold = true;
+		const { af, body, frames } = await armed(file, {}, { finish: false, hold: () => hold });
+		body.feed(600); // frames 0..5 down
+		await settle();
+
+		af.setFrame(10);
+		expect(frames).toEqual([5]); // nothing on show yet: the furthest it can stands in
+		body.feed(300); // through frame 8
+		await settle();
+		expect(frames).toEqual([5]); // held there, not walked through 6..8
+		expect(af.diagnostics.deferred).toBe(10);
+
+		// Scrubbing within what's down is the visitor's own: it shows.
+		af.setFrame(3);
+		expect(frames).toEqual([5, 3]);
+
+		af.setFrame(11);
+		body.feed(100); // through frame 9
+		await settle();
+		expect(frames).toEqual([5, 3]);
+
+		// No longer held: the next bytes to land show the furthest it can again.
+		hold = false;
+		body.feed(100); // through frame 10
+		await settle();
+		expect(frames).toEqual([5, 3, 10]);
+
+		hold = true;
+		body.finish();
+		await settle();
+		expect(frames).toEqual([5, 3, 10, 11]); // a cut to the frame asked for
+		expect(af.diagnostics.deferred).toBeNull();
+	});
+
+	it('with nothing decodable it defers without touching the decoder', async () => {
+		const file = fakeReel({ frameCount: 12, gop: 4, frameLen: 100 });
+		const { af, body, decoder, frames } = await armed(file, {}, { finish: false });
+		expect(af.diagnostics.decodableThrough).toBe(-1);
+		af.setFrame(3);
+		expect(decoder.fed).toEqual([]);
+		body.finish();
+		await settle();
+		expect(frames).toEqual([3]);
+	});
+});
+
+describe('failure and teardown', () => {
+	it('a throwing process callback still closes the frame and clears the gate', async () => {
+		FakeVideoDecoder.mode = 'queue';
+		const file = fakeReel();
+		const url = `test://af/frame/${urls++}`;
+		const body = controlledBody(file.bytes);
+		cache.openWith(url, undefined, body.input, goodTail(file));
+		body.finish();
+		const seen: VideoFrame[] = [];
+		const af = new ReelDecoder(
+			url,
+			{
+				process: (frame) => {
+					seen.push(frame);
+					throw new Error('consumer exploded');
+				}
+			},
+			{ cache }
+		);
+		await af.ready;
+		const decoder = FakeVideoDecoder.last;
+		af.setFrame(0);
+		expect(() => decoder.deliver()).toThrow('consumer exploded');
+		expect((seen[0] as unknown as FakeVideoFrame).closed).toBe(true);
+		expect(af.diagnostics.pending).toBeNull();
+	});
+
+	it('a decoder error clears pending so the index is not wedged forever', async () => {
+		FakeVideoDecoder.mode = 'queue';
+		const { af, decoder } = await armed();
+		af.setFrame(5);
+		decoder.fail(new Error('hardware fell over'));
+		expect(af.diagnostics.pending).toBeNull();
+		expect(af.diagnostics.fed).toBeNull();
+	});
+
+	/**
+	 * The reclaim, which is not a failure of ours: iOS shares its hardware
+	 * decode sessions with WebGL and takes idle ones back under pressure, which a
+	 * page left in the background for a few minutes being the plainest case.
+	 * Treated as terminal, the reel froze on whatever frame it had reached.
+	 */
+	it('stands a reclaimed decoder back up rather than freezing the reel', async () => {
+		const { af, decoder, frames } = await armed();
+		af.setFrame(4);
+		expect(frames).toEqual([4]);
+
+		// What the platform does to a session it takes back.
+		decoder.close();
+		af.setFrame(8);
+
+		const fresh = FakeVideoDecoder.last;
+		expect(fresh).not.toBe(decoder);
+		expect(fresh.state).toBe('configured');
+		// From the key, not continued off the dead decoder's stream position.
+		expect(fresh.fed[0].type).toBe('key');
+		expect(frames).toEqual([4, 8]);
+	});
+
+	it('re-probes nothing to do it: the config the probe chose is kept', async () => {
+		const { af, decoder } = await armed();
+		FakeVideoDecoder.supported = () => {
+			throw new Error('the probe must not run again');
+		};
+		decoder.close();
+		af.setFrame(6);
+		expect(af.diagnostics.decoder).toBe('configured');
+	});
+
+	it('gives up on a decoder that closes again without ever delivering', async () => {
+		// Nothing comes out of a queue-mode decoder until it is asked to
+		// deliver, so every reopen below is one that never produced a frame.
+		FakeVideoDecoder.mode = 'queue';
+		const { af } = await armed();
+		// Three reopens; the fourth request must not spend a configure on a
+		// decoder the device is plainly not going to give us.
+		for (let i = 0; i < 4; i++) {
+			FakeVideoDecoder.last.close();
+			af.setFrame(i + 1);
+		}
+		expect(FakeVideoDecoder.all).toHaveLength(1 + 3);
+		expect(af.state).toBe('failed');
+	});
+
+	it('hands the budget back to a decoder that does deliver', async () => {
+		// The reel that keeps working after a reclaim survives any number of
+		// them over a lap: the counter is a run of failures, not a total.
+		const { af, frames } = await armed();
+		for (let i = 0; i < 5; i++) {
+			FakeVideoDecoder.last.close();
+			af.setFrame(i + 1);
+		}
+		expect(frames).toEqual([1, 2, 3, 4, 5]);
+		expect(FakeVideoDecoder.all).toHaveLength(1 + 5);
+	});
+
+	it('invalidate lets the same index decode again after a context restore', async () => {
+		const { af, decoder, frames } = await armed();
+		af.setFrame(5);
+		af.invalidate();
+		af.setFrame(5);
+		expect(frames).toEqual([5, 5]);
+		expect(decoder.fed.length).toBe(4);
+	});
+
+	it('dispose closes the decoder, later calls no-op, evictCache drops the source', async () => {
+		const { af, decoder, url } = await armed();
+		af.dispose();
+		expect(decoder.state).toBe('closed');
+		af.setFrame(3); // must not throw
+		af.dispose(); // double dispose is fine
+		expect(cache.get(url)).not.toBeNull(); // bytes retained by default
+
+		const second = await armed();
+		second.af.dispose({ evictCache: true });
+		expect(cache.get(second.url)).toBeNull();
+	});
+});
+
+/**
+ * The landing seek, end to end.
+ *
+ * These stand up a real fetch double rather than pushing bytes in, because
+ * only a source that owns its own download can abandon and re-aim it. See
+ * the note on `SourceCache.openWith`. The file is reel-sized for the same reason
+ * the source's own suite uses one: seeking is declined for targets the
+ * streaming body would reach anyway.
+ */
+async function landing(file: FakeReel) {
+	const url = `test://af/landing/${urls++}`;
+	const server = rangeServer(file);
+	cache.open(url, undefined, server.fetchFn);
+	server.find('bytes=-65536')!.finish();
+	const body = server.requests.find((request) => request.range === null)!;
+	const frames: number[] = [];
+	const af = new ReelDecoder(
+		url,
+		{ process: (frame) => frames.push(frame.timestamp / 41708) },
+		{ cache }
+	);
+	await af.ready;
+	const decoder = FakeVideoDecoder.last;
+	return { af, decoder, frames, server, body, url };
+}
+
+describe('landing deep in a reel', () => {
+	const bigAf = () => fakeReel({ frameCount: 200, gop: 10, frameLen: 8 * 1024 });
+
+	it('fetches the visitor’s own GOP instead of playing the reel up to them', async () => {
+		const file = bigAf();
+		const { af, frames, server, body } = await landing(file);
+		const key = file.header.frames[150];
+
+		af.setFrame(150);
+		await settle(30);
+
+		// The download has been re-aimed at the frame being asked for rather than
+		// left grinding through the 1.2 MB in front of it.
+		const seek = server.find(`bytes=${key.o}-`);
+		expect(seek).toBeDefined();
+
+		// And while it is in flight, the head of the reel arriving shows nothing:
+		// stepping through those frames as they land is exactly the catch-up
+		// being removed. The consumer keeps its poster.
+		body.feed(5 * 8 * 1024);
+		await settle(30);
+		expect(frames).toEqual([]);
+
+		// One GOP is all it takes.
+		seek!.feed(10 * 8 * 1024);
+		await settle(30);
+
+		// The frame that appears is the one the visitor is standing on. Before
+		// this, the reel walked 0, 1, 2 … 150 on screen as bytes arrived.
+		expect(frames).toEqual([150]);
+		expect(af.shownFrame).toBe(150);
+		expect(af.diagnostics.islandFrom).toBe(150);
+		expect(af.diagnostics.deferred).toBe(null);
+	});
+
+	it('never feeds the decoder across the hole the seek left behind', async () => {
+		const file = bigAf();
+		const { af, decoder, frames, server, body } = await landing(file);
+
+		// A little of the head arrives first, and is shown, so the decoder has a
+		// stream position down at frame 1 when the deep request arrives.
+		body.feed(3 * 8 * 1024);
+		await settle(30);
+		af.setFrame(1);
+		await settle(30);
+		expect(frames).toEqual([1]);
+
+		af.setFrame(150);
+		await settle(30);
+		const key = file.header.frames[150];
+		server.find(`bytes=${key.o}-`)!.feed(10 * 8 * 1024);
+		await settle(30);
+
+		expect(af.shownFrame).toBe(150);
+
+		// The forward-seek path would have fed 2..150 onward from where it was.
+		// Frames 3..149 are a hole in the buffer, and feeding them would have
+		// handed the decoder zeroes; the guard sends it round the resync path,
+		// which starts at the island's own keyframe.
+		const fedIndexes = decoder.fed.map((chunk) => chunk.timestamp / 41708);
+		expect(fedIndexes.filter((index) => index > 1 && index < 150)).toEqual([]);
+		expect(decoder.fed[decoder.fed.length - 1]).toEqual({ type: 'key', timestamp: 150 * 41708 });
+	});
+
+	it('leaves an ordinary entry at the start of a reel alone', async () => {
+		const file = bigAf();
+		const { af, frames, server, body } = await landing(file);
+
+		body.feed(2 * 8 * 1024);
+		await settle(30);
+		af.setFrame(0);
+		await settle(30);
+
+		expect(frames).toEqual([0]);
+		// No seek: the bytes were already arriving in the right order.
+		expect(af.diagnostics.islandFrom).toBe(-1);
+		expect(server.ranges.filter((range) => range && !range.startsWith('bytes=-'))).toEqual([]);
+	});
+});
