@@ -1,0 +1,215 @@
+# Divergences from activeframe
+
+scrubreel's decoder (`src/decoder.ts`, with `src/source.ts` and
+`src/container.ts` / `src/format.ts`) is a TypeScript rewrite of
+[activetheory/activeframe](https://github.com/activetheory/activeframe)
+(MIT, `docs/ActiveFrame.js` @ `main`, read 2026-08-18). The container format
+and the core decode strategy are theirs and unchanged: a `.reel` and an `.af`
+are the same bytes, and a file interoperates in both directions.
+
+The encoder (`src/encoder/mux.ts`) carries upstream's `af.js` ffmpeg
+arguments and mp4box sample extraction.
+
+This file exists so the genuinely-upstreamable fixes can be lifted back out
+as a PR. Section letters are stable; the site this was extracted from refers
+to them by letter.
+
+---
+
+## A. Correctness bugs, worth upstreaming as-is
+
+**A1. `destroy()` throws unconditionally.** It calls `this.stop()`, which is not defined
+anywhere on the class. Any consumer that tears down an instance gets a `TypeError`.
+
+**A2. The buffer cache never serves anyone.** `init()` runs
+`cacheActiveFrameList.set(this.file, this.loadBinary(this.file))` unconditionally, so the
+entry is overwritten with a fresh fetch every time rather than being read first. Two
+instances of the same URL both download it in full; the map only ever holds the most recent
+promise. Fix is check-then-set.
+
+**A3. `destroy()` nulls the backing buffer while views into it are still live.**
+`this.data = null` runs while every `frame.data` is a `Uint8Array` view onto that
+`ArrayBuffer`. Combined with the `cacheActiveFrameList.delete()` on the same line, a
+surviving instance sharing that URL is left referencing an evicted entry.
+
+**A4. `_pendingFrame` is never cleared, so a dropped decode wedges that index forever.**
+`setFrame()` early-returns when `desideredFrame === this._pendingFrame`. If the
+corresponding output is dropped (superseded seek, decoder error, `reset()` mid-flight)
+nothing ever clears it, and that frame index can never be requested again. We clear it on
+delivery and on decoder error.
+
+**A5. A failed decoder probe hangs the consumer.** `initDecoder()` throws
+`new Error('Decoder not supported')` from inside an un-awaited `init()`. The result is an
+unhandled rejection, and `this.loading` neither resolves nor rejects, so callers wait forever
+instead of falling back. We reject the readiness promise.
+
+**A6. `outputFrame` can leak a `VideoFrame`.** `await this.process(frame)` precedes
+`frame.close()` with no `try`/`finally`, so a throwing consumer callback leaks the frame.
+Leaked frames pin decoder buffers and stall playback within a few frames.
+
+**A7. `setFrame()` does not guard a torn-down decoder,** so a call after `destroy()`
+dereferences null.
+
+**A8. Global side effects.** The module assigns `window.ActiveFrame` (no module export) and
+monkey-patches `Promise.create` onto the global `Promise`. Both make it awkward to consume
+from a bundler and mutate globals the host page owns.
+
+**A9. A seek can stall forever, because nothing ever flushes the decoder.** This is the
+most serious one, and it is invisible until you look for it.
+
+A `VideoDecoder` is under no obligation to emit a frame just because it accepted the chunk
+because implementations run a pipeline and output on a delay. During playback that is harmless:
+the chunks that follow push the earlier ones out. For frame-accurate scrubbing it is fatal.
+A seek that lands exactly on a keyframe feeds **exactly one chunk**, `decodeQueueSize`
+drains to zero, and the frame is simply never delivered. Upstream calls `flush()` nowhere,
+so that request is lost and the canvas keeps showing whatever it had.
+
+With a GOP of 10 that is every tenth frame, and it is worst precisely where it is most
+visible: the last request before the visitor stops scrolling is the one that decides what
+they are left looking at. It also hides well, because any _subsequent_ scrub delivers the
+stalled frame as a side effect of feeding more chunks, so it reads as "the scrub lags one
+step behind" rather than as a stall.
+
+The fix is not simply "call `flush()` after feeding". The spec requires the first chunk
+after a flush to be a **keyframe**, so flushing eagerly throws away the stream position
+that B1 depends on, and any in-flight delta continuation then throws `DataError`. We
+instead arm a short deferred drain (50 ms) after each feed and flush only if the decoder
+has genuinely gone idle with a request still outstanding. While a scrub is in motion the
+next request arrives first and delivers the frame for free. `#fed` is cleared _before_
+awaiting the flush, so a request arriving mid-flush takes the keyframe path rather than
+throwing.
+
+Anyone adopting B1 upstream needs A9 with it: they are the same trade, seen from the two
+ends of the pipeline.
+
+---
+
+## B. Behavioral improvements, probably worth upstreaming, but a judgement call
+
+**B1. Forward seeks should never reset the decoder.** Upstream resets and reconfigures
+whenever `decodeQueueSize > 0` and the seek is not exactly `current + 1`. During fast
+forward scrubbing, the common case, this discards in-flight work and re-decodes a whole
+GOP on every step. A decoder can always be fed onward, and a keyframe re-syncs it
+mid-stream, so a forward seek only ever needs the samples between where it is and where
+it is going. We reset only for backward seeks or when the backlog exceeds a cap.
+
+**B2. Track the last sample _fed_, not the last frame _displayed_.** Upstream's `isSequential`
+check compares against `this.frame`, which is only assigned when a frame is successfully
+delivered. While decodes are in flight those two diverge, so during a burst every request
+looks like a fresh seek and takes the slow path. Tracking the decoder's actual stream
+position makes the fast path fire when it should.
+
+**B3. Color range should come from the manifest.** `initDecoder()` hard-codes
+`fullRange: false`. That is right for upstream's own encoder (which always writes limited
+range) but silently crushes blacks and whites for any full-range source. We read
+`manifest.fullRange` and default to `false` for backward compatibility. Ideally the encoder
+records the source range too.
+
+**B4. Download progress.** There is no way to observe loading, which makes a real progress
+UI impossible, which matters because the whole file must land before frame 0 (no range requests
+yet). We stream the body and report bytes, into one buffer sized from `content-length`,
+written in place (grown only if the body overruns the header), rather than a chunk list and
+a second full-size copy.
+
+**B5. Backward seeks should resync, not reset: measured, and now the default.** Upstream
+resets and reconfigures whenever the queue is non-empty; B1 fixed that for forward seeks,
+but during a sustained _backward_ scrub the queue is rarely empty, so every rendered frame
+risks a `reset()` + `configure()`, which on hardware decoders is a media-service round trip, not a
+call. We carry both rules behind `ReelOptions.backwardSeek` (`'reset'`, upstream's,
+and `'resync'`: feed the key..target range on top of the queue. A keyframe re-syncs the
+stream wherever it is, and the superseded outputs are dropped by the pending-index check,
+resetting only past `MAX_QUEUE`), switchable live, with `diagnostics.stats` counting
+configures, decodes fed and outputs dropped.
+
+Measured 2026-08-28 (M3 Pro hardware decoders, production build, real scroll engine,
+260-loop-vh backward sweeps, every run landing frame-exact):
+
+| codec | sweep        | reset: reconfigures   | resync: reconfigures | displayed/s reset → resync |
+| ----- | ------------ | --------------------- | -------------------- | -------------------------- |
+| av1   | 5s / 2s      | 0 / 0                 | 0 / 0                | tie (24–74)                |
+| av1   | 1.2s (fling) | 4 (solar) / 12 (rail) | 0 / 0                | 105.8→105.0 / 96.7→97.5    |
+| h265  | 1.2s (fling) | 1 / 1                 | 0 / 0                | 115.8→116.7 / 110→110.8    |
+| h264  | 1.2s (fling) | 1 / 2                 | 0 / 0                | 118.3→115.8 / 105→110.8    |
+
+At scrub speeds the modes tie (the decoder drains between distinct frame requests). At
+fling speed `resync` delivers the same frame rate with **zero** mid-scrub reconfigures,
+and it never mis-landed or threw. `'resync'` ships as the default; the caveat is that
+every datapoint above is one machine's hardware decoders. Software decoders (where the
+queue survives longer, multiplying `reset`'s reconfigures) should only widen the gap, but
+were not measured. This is the upstreamable change, together with A9.
+
+---
+
+## C. Encoder (`src/encoder/mux.ts`)
+
+**C1. `ffmpeg-static` is a hard `require`.** We resolve `FFMPEG_PATH`, then `ffmpeg-static`,
+then `ffmpeg` on `PATH`, to avoid pulling an ~80 MB binary onto a machine that already has
+one. Upstreamable as a soft dependency.
+
+**C2. Applied:** sample accumulation was quadratic:
+`databuf = Buffer.concat([databuf, chunkData])` reallocated the entire buffer once per
+frame. Fine for the 185-frame sample, gigabytes of memcpy for a 300-frame 1800w master.
+Samples are now collected into an array and concatenated once at the end.
+
+**C3. Applied:** the manifest recorded `gop` as a string, because it came straight from
+`process.argv` without coercion. Now `Number(gop)`.
+
+**C4. AV1 (2026-08-28).** A third codec arm, `type === 'av1'`, via SVT-AV1. The container
+needs nothing new, since upstream's own extractor already read `av1C`, but three things do:
+the generic x26x flags are invalid for `libsvtav1` (its `-preset` is 0..13, its `-tune` an
+enum), so each codec now carries its own argument list; the low-delay prediction structure
+(`pred-struct=1`) is the AV1 spelling of `-bf 0`, guaranteeing one decoded frame per mp4
+sample with no hidden alt-refs; and on the _decode_ side the WebCodecs AV1 registration
+takes **no `description`**, so the reader must omit the recorded av1C box for `av01.*`
+codec strings (`decoderConfigCandidates`). SVT's CRF scale is also not x264's:
+the ladder encoder applies `AV1_CRF_OFFSET` (default +14, calibrated by SSIM against
+the shipping rungs on both content extremes) so the byte bake-off can never pick a
+worse-looking file. Serving is gated on hardware decode (`support.ts`:
+`mediaCapabilities.decodingInfo(...).powerEfficient`, and never on Android, which runs
+prefer-software). A `VideoDecoder` happily answers "supported" from dav1d, and software
+AV1 at scrub cadence is the exact trade this pipeline exists to avoid. Measured on this
+library: AV1 wins most rungs by 10–28% (solar-1800: 8.5 → 6.15 MB) and correctly loses a
+few (hero-1800 stays h265).
+
+---
+
+## D. Ours, not upstream's problem
+
+- TypeScript types throughout, split into `format.ts` (pure container/config helpers),
+  `source.ts` (bytes), `decoder.ts` (the seek machine), all worker-safe.
+- `dispose()` retains the downloaded buffer by default (`evictCache` opts out). Our hero
+  decoder is torn down when scrolled past and rebuilt on the way back; that should cost a
+  reconfigure, not a re-download.
+- `AbortSignal` support on the fetch.
+- `prefetch()` resolves once the bytes are fully resident and never leaks a rejection.
+
+**D1. Progressive loading (2026-08-28).** The container keeps its manifest at the END, so a
+plain download decodes nothing until the last byte. `ReelSource` removes the wait without
+touching the container: a `Range: bytes=-65536` request fetches the manifest tail while the
+body streams from byte 0 into a final-size buffer, and a watermark (`validBytes`) advances
+as sample bytes land: `ready` resolves at manifest+decoder, `setFrame` clamps a request
+past the watermark to the furthest decodable frame and re-issues it as bytes arrive
+(`#deferred`). Falls back to exactly the old whole-file behavior on servers without
+usable ranges, and _verifies_ range answers (some servers, vite's dev middleware among them, answer
+the suffix form with the HEAD of the file; `responseTail`/`rangeFrom` reject any span that
+does not start where it must). Measured at 600 KB/s: first hero frame and reveal at
+**424 ms vs 3,817 ms** whole-file, and a scrub ahead of the download shows the furthest
+loaded frame and walks up to the target as bytes land. Upstreamable in spirit; the
+mechanics live above the class upstream ships.
+
+**D2. Worker decode (2026-08-28).** `worker.ts` runs the same `ActiveFrame` class in a
+DedicatedWorker: fetch, container parse, byte cache and every `VideoDecoder` off the main
+thread; decoded frames return as _transferred_ `VideoFrame`s (ownership moves, nothing is
+copied; the worker-side `close()` after transfer is a spec'd no-op). `session.ts` is the
+doorway: same `AfHandle` surface either side, a hello handshake gates worker mode, and any
+worker failure falls back to main-thread decode (the director releases and re-arms its
+reels through `onDecodeWorkerFailure`). The adopted boot fetch is _pumped_ into the worker
+as transferred chunks, so the download that started at HTML-parse time feeds the worker's
+own source.
+
+**D3. The parse-time boot handoff (2026-08-28).** An inline script in the page mirrors
+the capability gates and `pickVariant`, and starts the hero's body + manifest-tail fetches
+before the bundle is even requested, parking them on `window.__eclipseHero`. The boot
+re-derives the pick from the real modules and adopts the handoff only when the two agree
+(drift costs one wasted fetch, never a wrong frame); the global is claimed exactly once,
+since its streams can only be read once, and unadoptable handoffs are cancelled.
