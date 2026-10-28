@@ -1,0 +1,148 @@
+{
+	"name": "scrubreel",
+	"version": "0.1.1",
+	"description": "Scroll-scrubbed, frame-accurate video via WebCodecs: a progressive .reel decoder, worker client, ladder picker and encoder CLI",
+	"license": "MIT",
+	"private": true,
+	"type": "module",
+	"repository": "github:webflow/wf-scrubreel",
+	"homepage": "https://scrubreel.js.org",
+	"bugs": "https://github.com/webflow/wf-scrubreel/issues",
+	"packageManager": "pnpm@11.3.0",
+	"engines": {
+		"node": ">=22.12.0"
+	},
+	"sideEffects": [
+		"./dist/worker.js"
+	],
+	"files": [
+		"dist",
+		"skills",
+		"docs/encoder.md",
+		"docs/hosting.md",
+		"docs/handoff.md",
+		"docs/messages.md",
+		"LICENSE",
+		"LICENSES",
+		"NOTICE",
+		"README.md"
+	],
+	"bin": {
+		"scrubreel": "./dist/cli.js"
+	},
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./worker": {
+			"types": "./dist/worker.d.ts",
+			"default": "./dist/worker.js"
+		},
+		"./handoff": {
+			"types": "./dist/handoff.d.ts",
+			"default": "./dist/handoff.js"
+		},
+		"./scroll": {
+			"types": "./dist/scroll.d.ts",
+			"default": "./dist/scroll.js"
+		},
+		"./a11y": {
+			"types": "./dist/a11y.d.ts",
+			"default": "./dist/a11y.js"
+		},
+		"./cues": {
+			"types": "./dist/cues.d.ts",
+			"default": "./dist/cues.js"
+		},
+		"./webgl": {
+			"types": "./dist/webgl.d.ts",
+			"default": "./dist/webgl.js"
+		},
+		"./element": {
+			"types": "./dist/element.d.ts",
+			"default": "./dist/element.js"
+		},
+		"./react": {
+			"types": "./dist/react.d.ts",
+			"default": "./dist/react.js"
+		},
+		"./svelte": {
+			"types": "./dist/svelte.d.ts",
+			"default": "./dist/svelte.js"
+		},
+		"./vue": {
+			"types": "./dist/vue.d.ts",
+			"default": "./dist/vue.js"
+		},
+		"./format": {
+			"types": "./dist/format.d.ts",
+			"default": "./dist/format.js"
+		},
+		"./plan": {
+			"types": "./dist/plan.d.ts",
+			"default": "./dist/plan.js"
+		},
+		"./testing": {
+			"types": "./dist/testing.d.ts",
+			"default": "./dist/testing.js"
+		},
+		"./vite": {
+			"types": "./dist/vite.d.ts",
+			"node": "./dist/vite.js"
+		},
+		"./encoder": {
+			"types": "./dist/encoder.d.ts",
+			"node": "./dist/encoder.js"
+		},
+		"./package.json": "./package.json"
+	},
+	"scripts": {
+		"build": "rm -rf dist && tsdown && mv dist/handoff.iife.js dist/handoff.js && cp src/worker-entry.d.ts dist/worker.d.ts && cp src/handoff-entry.d.ts dist/handoff.d.ts && chmod +x dist/cli.js",
+		"dev": "tsdown --watch",
+		"check": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
+		"check:pkg": "publint && attw --pack . --profile esm-only",
+		"test": "vitest run --project unit --project encoder --project vite --project docs",
+		"test:watch": "vitest --project unit",
+		"test:browser": "pnpm build && vitest run --project browser",
+		"lint": "prettier --check .",
+		"format": "prettier --write .",
+		"release": "node scripts/release.mjs"
+	},
+	"peerDependencies": {
+		"mp4box": "^2.4.1",
+		"react": ">=18",
+		"vite": ">=5",
+		"vue": ">=3.3"
+	},
+	"peerDependenciesMeta": {
+		"mp4box": {
+			"optional": true
+		},
+		"react": {
+			"optional": true
+		},
+		"vite": {
+			"optional": true
+		},
+		"vue": {
+			"optional": true
+		}
+	},
+	"devDependencies": {
+		"@arethetypeswrong/cli": "^0.18.5",
+		"@types/node": "^22.20.1",
+		"@vitest/browser": "^4.1.11",
+		"@vitest/browser-playwright": "^4.1.11",
+		"mp4box": "^2.4.1",
+		"playwright": "^1.62.1",
+		"prettier": "^3.9.6",
+		"publint": "^0.3.24",
+		"tsdown": "^0.23.0",
+		"typescript": "^6.0.3",
+		"vite": "^8.2.2",
+		"vitest": "^4.1.11",
+		"@types/react": "^19.0.0",
+		"vue": "^3.5.0"
+	}
+}

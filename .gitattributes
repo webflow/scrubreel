@@ -1,0 +1,28 @@
+# Consumers install a release tag as a git dependency, which downloads the tag's archive.
+# Archives carry only what package.json "files" ships, plus package.json itself.
+# test/docs/guide.test.ts fails on a tracked top-level path that is neither shipped nor listed here.
+/.claude export-ignore
+/.editorconfig export-ignore
+/.gitattributes export-ignore
+/.github export-ignore
+/.gitignore export-ignore
+/.npmrc export-ignore
+/.nvmrc export-ignore
+/.prettierignore export-ignore
+/AGENTS.md export-ignore
+/CHANGELOG.md export-ignore
+/CLAUDE.md export-ignore
+/docs/internals.md export-ignore
+/docs/upstream.md export-ignore
+/evals export-ignore
+/examples export-ignore
+/pnpm-lock.yaml export-ignore
+/pnpm-workspace.yaml export-ignore
+/prettier.config.js export-ignore
+/scripts export-ignore
+/src export-ignore
+/test export-ignore
+/tsconfig.json export-ignore
+/tsconfig.node.json export-ignore
+/tsdown.config.ts export-ignore
+/vitest.config.ts export-ignore

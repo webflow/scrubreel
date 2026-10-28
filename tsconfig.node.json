@@ -1,0 +1,22 @@
+{
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"lib": ["ES2023"],
+		"types": ["node"],
+		"resolveJsonModule": true
+	},
+	"include": [
+		"src/encoder/**/*.ts",
+		"src/vite.ts",
+		"src/container.ts",
+		"src/handoff-options.ts",
+		"test/encoder/**/*.ts",
+		"test/vite/**/*.ts",
+		"test/docs/**/*.ts",
+		"test/browser/setup.ts",
+		"test/browser/context.d.ts",
+		"tsdown.config.ts",
+		"vitest.config.ts"
+	],
+	"exclude": []
+}

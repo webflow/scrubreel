@@ -1,0 +1,23 @@
+node_modules
+dist
+*.tsbuildinfo
+coverage
+
+# OS
+.DS_Store
+
+# Editors
+.idea/
+.vscode/
+
+# Generated media (never committed; see scripts/generate.mjs in each example)
+test/browser/.cache/
+test/browser/__screenshots__/
+examples/*/public/reels/
+examples/*/public/*.mp4
+
+# Local reel-throttle flag (scrubreel/vite)
+.scrubreel-throttle
+
+# Vite
+vite.config.*.timestamp-*

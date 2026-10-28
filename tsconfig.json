@@ -1,0 +1,19 @@
+{
+	"compilerOptions": {
+		"target": "ES2022",
+		"module": "ESNext",
+		"moduleResolution": "bundler",
+		"lib": ["ES2023", "DOM", "DOM.Iterable"],
+		"types": [],
+		"strict": true,
+		"isolatedModules": true,
+		"verbatimModuleSyntax": true,
+		"forceConsistentCasingInFileNames": true,
+		"skipLibCheck": true,
+		"noEmit": true,
+		"stripInternal": true,
+		"allowImportingTsExtensions": true
+	},
+	"include": ["src/**/*.ts", "test/browser/**/*.ts"],
+	"exclude": ["src/encoder/**", "src/vite.ts", "src/handoff-entry.d.ts", "test/browser/setup.ts"]
+}

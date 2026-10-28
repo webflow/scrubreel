@@ -1,0 +1,8 @@
+dist
+pnpm-lock.yaml
+test/fixtures
+test/browser/.cache
+examples/*/public
+CHANGELOG.md
+*.svelte
+.claude/settings.local.json
