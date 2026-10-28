@@ -79,7 +79,9 @@ describe.skipIf(!tools)('encodeLadder', () => {
 			widths: [128, 64],
 			gops: [4, 2],
 			codecs,
-			portrait: { width: 36, height: 64 },
+			// 72 wide, not 36: x265 on x86-64 (BtbN's builds of 4.1 to 4.3, at least) overruns
+			// its heap on a frame narrower than its 64 px CTU, and glibc aborts the encode.
+			portrait: { width: 72, height: 128 },
 			markers: [{ name: 'mid', start: 10, end: 14 }],
 			tools: undefined,
 			ffmpeg: tools!.ffmpeg,
@@ -107,7 +109,7 @@ describe.skipIf(!tools)('encodeLadder', () => {
 			});
 			if (name.includes('-128-')) expect([header.width, header.height]).toEqual([128, 72]);
 			if (name.includes('-64-')) expect([header.width, header.height]).toEqual([64, 36]);
-			if (name.includes('-36x64-')) expect([header.width, header.height]).toEqual([36, 64]);
+			if (name.includes('-72x128-')) expect([header.width, header.height]).toEqual([72, 128]);
 			// The whole file round-trips through the reader too.
 			expect(parseHeader(new Uint8Array(await readFile(join(out, name))))).toEqual(header);
 		}
@@ -119,8 +121,8 @@ describe.skipIf(!tools)('encodeLadder', () => {
 				`${id}-poster-end.jpg`,
 				`${id}-poster-64.jpg`,
 				`${id}-poster-end-64.jpg`,
-				`${id}-poster-36x64.jpg`,
-				`${id}-poster-end-36x64.jpg`
+				`${id}-poster-72x128.jpg`,
+				`${id}-poster-end-72x128.jpg`
 			]) {
 				expect(existsSync(join(out, n)), n).toBe(true);
 			}
