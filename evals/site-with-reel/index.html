@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Orrery · a desk clock</title>
+		<link rel="icon" href="data:," />
+		<link rel="stylesheet" href="/src/style.css" />
+		<script type="module" src="/src/main.js"></script>
+	</head>
+	<body>
+		<header class="header">
+			<a class="header__logo" href="/">Orrery</a>
+			<nav class="header__nav">
+				<a href="#how">How it works</a>
+				<a href="#specs">Specs</a>
+				<a href="#order">Order</a>
+			</nav>
+		</header>
+
+		<main>
+			<section class="intro">
+				<h1 class="intro__title">A clock that shows where the planets are.</h1>
+				<p class="intro__lede">
+					Orrery is a brass desk clock with six planets on six rings. It keeps the time, and it
+					keeps the sky.
+				</p>
+			</section>
+
+			<section id="hero">
+				<div class="stage">
+					<img alt="" />
+				</div>
+			</section>
+
+			<section class="panel" id="how">
+				<h2>How it works</h2>
+				<p>One motor, one gear train, six rings. Each ring turns at its planet's own rate.</p>
+				<p>Set the date once. After that it runs for two years on a single cell.</p>
+				<p>The rings are cut from one sheet and finished by hand.</p>
+			</section>
+
+			<section class="panel" id="specs">
+				<h2>Specs</h2>
+				<dl class="specs">
+					<dt>Diameter</dt>
+					<dd>180 mm</dd>
+					<dt>Weight</dt>
+					<dd>1.4 kg</dd>
+					<dt>Movement</dt>
+					<dd>Quartz, 32 kHz</dd>
+					<dt>Accuracy</dt>
+					<dd>One degree of Saturn in forty years</dd>
+				</dl>
+			</section>
+
+			<section class="panel" id="order">
+				<h2>Order</h2>
+				<p>Made in batches of fifty. The next batch ships in spring.</p>
+				<p><a class="button" href="mailto:hello@orrery.example">Ask about the next batch</a></p>
+			</section>
+		</main>
+
+		<footer class="footer">© <span class="footer__year"></span> Orrery</footer>
+	</body>
+</html>

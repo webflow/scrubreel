@@ -1,0 +1,123 @@
+:root {
+	--ink: #f3efe6;
+	--paper: #0e0d0b;
+	--brass: #c9a24b;
+	color-scheme: dark;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+img {
+	display: block;
+	max-width: 100%;
+}
+
+body {
+	margin: 0;
+	background: var(--paper);
+	color: var(--ink);
+	font:
+		18px/1.5 ui-sans-serif,
+		system-ui,
+		sans-serif;
+}
+
+.header {
+	position: sticky;
+	top: 0;
+	z-index: 10;
+	display: flex;
+	justify-content: space-between;
+	padding: 20px 32px;
+	background: var(--paper);
+}
+
+.header a {
+	color: inherit;
+	text-decoration: none;
+}
+
+.header__logo {
+	font-weight: 700;
+	letter-spacing: 0.04em;
+}
+
+.header__nav {
+	display: flex;
+	gap: 24px;
+}
+
+.intro,
+.panel {
+	max-width: 880px;
+	margin: 0 auto;
+	padding: 120px 32px;
+}
+
+.intro__title {
+	margin: 0 0 24px;
+	font-size: clamp(40px, 7vw, 88px);
+	line-height: 1;
+}
+
+.intro__lede {
+	max-width: 32em;
+	font-size: 22px;
+}
+
+.panel h2 {
+	margin: 0 0 24px;
+	color: var(--brass);
+	font-size: 14px;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+}
+
+.specs {
+	display: grid;
+	grid-template-columns: 12em 1fr;
+	gap: 12px 24px;
+	margin: 0;
+}
+
+.specs dd {
+	margin: 0;
+}
+
+.button {
+	display: inline-block;
+	padding: 14px 22px;
+	border-radius: 999px;
+	background: var(--brass);
+	color: var(--paper);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.footer {
+	padding: 48px 32px;
+	opacity: 0.6;
+}
+
+#hero {
+	height: 300svh;
+}
+#hero .stage {
+	position: sticky;
+	top: 0;
+	height: 100svh;
+	overflow: hidden;
+}
+#hero .stage img,
+#hero .stage canvas {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+#hero .stage [hidden] {
+	display: none;
+}
