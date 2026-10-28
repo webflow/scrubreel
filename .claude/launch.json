@@ -1,0 +1,18 @@
+{
+	"version": "0.0.1",
+	"configurations": [
+		{
+			"name": "demos",
+			"runtimeExecutable": "pnpm",
+			"runtimeArgs": ["--dir", "examples/demos", "dev"],
+			"port": 5173,
+			"autoPort": true
+		},
+		{
+			"name": "demos-worker",
+			"runtimeExecutable": "pnpm",
+			"runtimeArgs": ["--dir", "examples/demos", "exec", "wrangler", "dev", "--port", "8787"],
+			"port": 8787
+		}
+	]
+}

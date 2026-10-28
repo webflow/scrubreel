@@ -1,0 +1,13 @@
+# Vite hashes everything under /assets, and the encoder writes a ?v= content
+# hash into every reel name, so both earn the immutable year. The manifest is
+# the one mutable file: it names the hashes.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/reels/*.reel
+  Cache-Control: public, max-age=31536000, immutable
+/reels-product/*.reel
+  Cache-Control: public, max-age=31536000, immutable
+/reels/manifest.json
+  Cache-Control: no-cache
+/reels-product/manifest.json
+  Cache-Control: no-cache

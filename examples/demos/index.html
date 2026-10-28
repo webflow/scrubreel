@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>scrubreel demos</title>
+		<link rel="icon" href="data:," />
+		<!-- The theme before the first paint: what the toggle in the chooser stored, else the system's. -->
+		<script>
+			try {
+				const stored = localStorage.getItem('scrubreel-demo-theme');
+				document.documentElement.classList.toggle(
+					'dark',
+					stored ? stored === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
+				);
+			} catch {}
+		</script>
+		<link rel="stylesheet" href="/shared/style.css" />
+	</head>
+	<body>
+		<header class="chooser">
+			<div class="brand">
+				<span class="wordmark">scrubreel</span><span class="badge">demos</span>
+			</div>
+			<!-- On the one row: the driver a dropdown, which main.ts fills with a
+			     trigger and its list, and the features laid out beside it, a tab each. -->
+			<div class="pick" id="hosts"></div>
+			<div class="feature-tabs">
+				<span class="pick-label" id="features-label">Feature</span>
+				<fieldset id="features" class="tabs" aria-labelledby="features-label"></fieldset>
+			</div>
+			<button id="theme" class="ghost icon" type="button" aria-label="Switch theme"></button>
+		</header>
+		<main>
+			<!-- The copy under its own title, and beside it the code a page would
+			     write for the combination: its imports, then the pick, the host's
+			     code and the feature's setup, which runs again when edited. Every
+			     head here folds what is under it, and all three start folded, so a
+			     combination opens on its picture; what a combination was left with
+			     is remembered for the session. -->
+			<div class="intro">
+				<section class="copy">
+					<details class="copy-panel" id="title-panel">
+						<summary class="code-head title-head">
+							<h1 id="title"></h1>
+							<span class="code-hint">what it shows, and how to try it</span>
+						</summary>
+						<div class="copy-body">
+							<p id="why"></p>
+							<p id="how"></p>
+							<div id="note" class="note" hidden>
+								<div class="note-title">The host</div>
+								<p id="note-text"></p>
+							</div>
+						</div>
+					</details>
+				</section>
+				<aside class="code-column" aria-label="The code behind this combination">
+					<details class="code" id="imports-panel">
+						<summary class="code-head">
+							<span>Imports</span>
+							<span class="code-hint">what this combination needs</span>
+						</summary>
+						<div id="imports" class="code-blocks"></div>
+					</details>
+					<details class="code" id="code-panel">
+						<summary class="code-head">
+							<span>Code</span>
+							<span id="code-status" class="code-status" aria-live="polite"></span>
+							<span id="code-hint" class="code-hint">what this page would write</span>
+							<button id="code-reset" class="xs" type="button" hidden>Reset</button>
+						</summary>
+						<div id="host-code" class="code-blocks"></div>
+						<div id="setup-block" class="code-blocks" hidden>
+							<div id="setup-file" class="code-file tok-comment"></div>
+							<div class="code-wrap" id="setup-open" aria-hidden="true">setup() {</div>
+							<!-- The textarea's own text is transparent and this holds the
+							     colour, so the one editable block is lit like the rest. -->
+							<div class="code-edit">
+								<pre id="setup-shadow" class="code-body" aria-hidden="true"></pre>
+								<textarea
+									id="setup"
+									class="code-body"
+									aria-label="The feature's setup, editable"
+									spellcheck="false"
+									autocapitalize="off"
+									autocomplete="off"
+									wrap="off"
+								></textarea>
+							</div>
+							<!-- Lettered as the brace it closes: the signature above goes through
+							     the scanner, and this is the one character of the pair that the
+							     scanner never sees, so it is given the span it would have had. -->
+							<div class="code-wrap" aria-hidden="true"><span class="tok tok-punct">}</span></div>
+						</div>
+					</details>
+				</aside>
+			</div>
+			<!-- The stage takes the whole width. Controls and live readouts ride in
+			     a card docked to the bottom-left of the screen for as long as the
+			     stage is on it, the way a reel's own HUD does: the dock is a sticky
+			     line of no height at the foot of the stage, and the card hangs up
+			     from it. -->
+			<div class="stage-wrap" id="stage-wrap">
+				<div id="stage"></div>
+				<div class="dock">
+					<details class="info" id="info" open hidden>
+						<summary class="code-head info-head">
+							<span>Controls &amp; readout</span>
+						</summary>
+						<div class="info-body">
+							<div class="controls" id="controls"></div>
+							<div class="readout" id="readout"></div>
+						</div>
+					</details>
+				</div>
+			</div>
+			<section class="copy end"><p>End of the reel.</p></section>
+		</main>
+		<!-- Where the ids and the ladder in the code above come from: the one
+		     part of all this that happens before the page. Opened by the `?`
+		     beside `reels:` and the one beside `manifest:`, and put under
+		     whichever was pressed by main.ts. -->
+		<div id="reels-help" class="help-note" popover hidden>
+			<h2>Where the reel ids come from</h2>
+			<p>
+				They are written ahead of time, out of your own video, by the encoder that ships with the
+				package. With <code>ffmpeg</code> and <code>ffprobe</code> on PATH and Node 22.12+, one
+				command over your masters:
+			</p>
+			<pre>scrubreel encode solar=solar.mp4 rail=rail.mp4 --out public/reels</pre>
+			<p>
+				The id you name on the left of each <code>=</code> is what <code>reels:</code> takes —
+				<code>'solar'</code> and <code>'rail'</code> here — and it is the only name the page ever
+				writes. Which file that id resolves to is the
+				<button type="button" class="note-link" data-help-open="manifest">manifest's</button>
+				business, not the page's.
+			</p>
+			<p>
+				Widths, GOP, markers, alpha and portrait rungs:
+				<a
+					href="https://github.com/webflow/wf-scrubreel/blob/main/docs/encoder.md"
+					target="_blank"
+					rel="noreferrer"
+					>the encoder</a
+				>. The reels on this page were cut by <code>examples/demos/scripts/generate.mjs</code>,
+				which calls the same thing as a library.
+			</p>
+		</div>
+		<div id="manifest-help" class="help-note" popover hidden>
+			<h2>A path to the ladder, or the ladder itself</h2>
+			<p>
+				The same
+				<button type="button" class="note-link" data-help-open="reels">encoder run</button> that
+				cuts the reels writes, per reel, one <code>.reel</code> per width and codec, a poster of the
+				first frame and one of the last, and a <code>manifest.json</code> over the lot of them with
+				measured byte counts.
+			</p>
+			<pre>public/reels/manifest.json</pre>
+			<p>
+				Serve that folder as static files and the folder you wrote to is what
+				<code>manifest:</code> points at — a path on your own origin, nothing else to stand up.
+				Nothing about the ladder is hard-coded in the page: the picker reads that file and takes the
+				rung this browser and this viewport want, which is why the readout below can change rungs
+				without a line of the code above changing.
+			</p>
+			<p>
+				Or hand <code>manifest:</code> the object that file holds. Same ladder either way &mdash;
+				the file is only how it usually travels. Pass the object and nothing is fetched: hand over
+				one your build imported, one your CMS returned, or one cut down to the reels this page
+				opens. Abbreviated, the <code>oil</code> reel out of this page's own ladder:
+			</p>
+			<pre>
+const ladder = {
+	reels: [
+		{
+			id: 'oil',
+			poster: 'oil-poster.jpg?v=fe0f6ad5',
+			posterEnd: 'oil-poster-end.jpg?v=7fb379d9',
+			width: 1800,
+			height: 1012,
+			posters: [
+				{
+					width: 1280,
+					height: 720,
+					poster: 'oil-poster-1280.jpg?v=c4e6546c',
+					posterEnd: 'oil-poster-end-1280.jpg?v=a229825e'
+				}
+				// …1800, 960, 640, and the 360×640 portrait pair
+			],
+			variants: [
+				{
+					width: 1280,
+					height: 720,
+					codec: 'av1',
+					gop: 8,
+					file: 'oil-1280-av1.reel?v=a07c5556',
+					bytes: 3568867
+				}
+				// …14 more rungs: three codecs across five sizes
+			],
+			markers: [{ name: 'intro', start: 0, end: 48 }]
+		}
+	]
+};
+
+const reels = new Scrubreel({
+	wrapper: '#hero',
+	reels: 'oil',
+	manifest: ladder,
+	pick: { base: '/reels/' }
+});</pre>
+			<p>
+				The one thing a path gives you for free is the directory it sits in, which is what the
+				<code>file</code> and poster names in the ladder are resolved against. An object has no
+				directory, so those names are resolved against the page instead: say where the files live
+				with <code>pick: { base: '/reels/' }</code>, or write the ladder with absolute paths and
+				leave it out.
+			</p>
+			<p>
+				The object is the same shape the encoder writes, so
+				<a href="/reels/manifest.json" target="_blank" rel="noreferrer">this page's own ladder</a>
+				is the worked example: the entry above is that file's <code>oil</code>, with most of its
+				rungs cut out.
+			</p>
+		</div>
+		<script type="module" src="./main.ts"></script>
+	</body>
+</html>

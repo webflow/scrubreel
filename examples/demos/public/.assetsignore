@@ -1,0 +1,4 @@
+# Stock source clips for `pnpm media` live beside the reels they are cut into; they are not assets.
+*.mov
+*.mp4
+.DS_Store

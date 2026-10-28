@@ -1,0 +1,1712 @@
+/*
+ * One stylesheet, painted with shadcn preset buKEvLs: the lyra style, a
+ * neutral base, a red theme, Inter and Lucide. The tokens are the ones
+ * `shadcn init --preset buKEvLs` writes, light on :root and dark under
+ * `.dark` on <html>, and every rule after them is one of shadcn's own recipes
+ * (button, tabs, card, table, popover, badge, input) written out by hand,
+ * since this page carries no Tailwind. Lyra is boxy and sharp: nothing here
+ * is rounded, so the preset's large radius is never drawn.
+ *
+ * Three tokens are raised off what the preset writes, because this page asks
+ * more of them than a form does: `--border` and `--input`, so that a card
+ * standing on the page has an edge that is seen and not felt; the dark
+ * `--card`, for the same reason; and `--primary-ink`, the red as ink, which
+ * the preset only mixes as a fill for white text.
+ */
+@import '@fontsource-variable/inter';
+
+:root {
+	color-scheme: light;
+	--background: oklch(1 0 0);
+	--foreground: oklch(0.145 0 0);
+	--card: oklch(1 0 0);
+	--card-foreground: oklch(0.145 0 0);
+	--popover: oklch(1 0 0);
+	--popover-foreground: oklch(0.145 0 0);
+	--primary: oklch(0.505 0.213 27.518);
+	--primary-foreground: oklch(0.971 0.013 17.38);
+	--secondary: oklch(0.967 0.001 286.375);
+	--secondary-foreground: oklch(0.21 0.006 285.885);
+	--muted: oklch(0.97 0 0);
+	--muted-foreground: oklch(0.556 0 0);
+	--accent: oklch(0.97 0 0);
+	--accent-foreground: oklch(0.205 0 0);
+	--destructive: oklch(0.577 0.245 27.325);
+	/*
+	 * The red as ink rather than as a fill. The preset mixes `--primary` for
+	 * white text to sit on top of, which is dark by design and unreadable as
+	 * ink on a dark page, so everything that writes or marks in the red uses
+	 * this and only the filled controls use `--primary` itself.
+	 */
+	--primary-ink: oklch(0.505 0.213 27.518);
+	--border: oklch(0.87 0 0);
+	--input: oklch(0.87 0 0);
+	--ring: oklch(0.708 0 0);
+	--chart-1: oklch(0.87 0 0);
+	--chart-2: oklch(0.556 0 0);
+	--chart-3: oklch(0.439 0 0);
+	--chart-4: oklch(0.371 0 0);
+	--chart-5: oklch(0.269 0 0);
+
+	/*
+	 * The code panels. The preset is neutral with one red in it, so the scanner
+	 * gets a narrow set beside that red rather than a rainbow: what is not code
+	 * (comments, punctuation) recedes, what names a thing (types, calls) comes
+	 * forward, and literals carry the only other hues on the page.
+	 */
+	--code-comment: oklch(0.54 0.008 286);
+	--code-string: oklch(0.5 0.11 152);
+	--code-number: oklch(0.54 0.11 62);
+	--code-keyword: oklch(0.505 0.213 27.518);
+	--code-type: oklch(0.5 0.14 268);
+	--code-call: oklch(0.48 0.12 248);
+	--code-property: oklch(0.32 0.015 286);
+	--code-punct: oklch(0.54 0.01 286);
+	--code-tag: oklch(0.5 0.14 268);
+	--code-attr: oklch(0.48 0.12 248);
+
+	--font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+	--font-mono:
+		ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
+		monospace;
+	/*
+	 * The edge shadcn gives a card or a popover. A card carries content the
+	 * page around it does not, so the edge is drawn to be seen rather than
+	 * felt: `--lift` is the same edge for the one thing on the page that is
+	 * lifted off it, the tab that is currently picked.
+	 */
+	--hairline: 0 0 0 1px var(--border);
+	--lift: 0 1px 3px oklch(0 0 0 / 0.12), 0 1px 2px oklch(0 0 0 / 0.06);
+	--shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+	/* The focus ring every control shares. */
+	--focus: 0 0 0 1px color-mix(in oklab, var(--ring) 50%, transparent);
+	/* Height of the sticky chooser, measured in main.ts. */
+	--chrome: 3.4rem;
+	--inset: 1.5rem;
+}
+.dark {
+	color-scheme: dark;
+	--background: oklch(0.145 0 0);
+	--foreground: oklch(0.985 0 0);
+	--card: oklch(0.235 0 0);
+	--card-foreground: oklch(0.985 0 0);
+	--popover: oklch(0.235 0 0);
+	--popover-foreground: oklch(0.985 0 0);
+	--primary: oklch(0.444 0.177 26.899);
+	--primary-foreground: oklch(0.971 0.013 17.38);
+	--secondary: oklch(0.274 0.006 286.033);
+	--secondary-foreground: oklch(0.985 0 0);
+	--muted: oklch(0.269 0 0);
+	--muted-foreground: oklch(0.708 0 0);
+	--accent: oklch(0.269 0 0);
+	--accent-foreground: oklch(0.985 0 0);
+	--destructive: oklch(0.704 0.191 22.216);
+	--primary-ink: oklch(0.72 0.16 25);
+	--border: oklch(1 0 0 / 22%);
+	--input: oklch(1 0 0 / 26%);
+	--ring: oklch(0.6 0 0);
+	--chart-1: oklch(0.87 0 0);
+	--chart-2: oklch(0.556 0 0);
+	--chart-3: oklch(0.439 0 0);
+	--chart-4: oklch(0.371 0 0);
+	--chart-5: oklch(0.269 0 0);
+
+	--code-comment: oklch(0.62 0.008 286);
+	--code-string: oklch(0.8 0.12 155);
+	--code-number: oklch(0.83 0.1 72);
+	--code-keyword: oklch(0.74 0.15 22);
+	--code-type: oklch(0.79 0.1 268);
+	--code-call: oklch(0.79 0.1 245);
+	--code-property: oklch(0.92 0 0);
+	--code-punct: oklch(0.68 0.008 286);
+	--code-tag: oklch(0.79 0.1 268);
+	--code-attr: oklch(0.79 0.1 245);
+
+	--lift: 0 1px 2px oklch(0 0 0 / 0.5);
+}
+
+* {
+	box-sizing: border-box;
+	border-color: var(--border);
+}
+/* Every control below sets its own display, which the attribute must still beat. */
+[hidden] {
+	display: none !important;
+}
+html {
+	font-family: var(--font-sans);
+}
+body {
+	margin: 0;
+	background: var(--background);
+	color: var(--foreground);
+	font-size: 14px;
+	line-height: 1.5;
+	-webkit-font-smoothing: antialiased;
+}
+a {
+	color: var(--primary-ink);
+	text-decoration: none;
+	text-underline-offset: 4px;
+}
+a:hover {
+	text-decoration: underline;
+}
+code {
+	font-family: var(--font-mono);
+	font-size: 0.92em;
+}
+/* Inline code in prose: shadcn's chip, a muted box around the mono. */
+.copy code,
+.note code,
+.help-note code {
+	padding: 0.1em 0.3em;
+	border: 1px solid var(--border);
+	background: var(--muted);
+	color: var(--foreground);
+	font-size: 0.88em;
+}
+/* Lucide, sized the way shadcn sizes an icon in a control. */
+.lucide {
+	flex-shrink: 0;
+	width: 1rem;
+	height: 1rem;
+	pointer-events: none;
+}
+
+/*
+ * Controls. The bare button is shadcn's outline variant, which is what every
+ * action on this page is; `.ghost` and `.icon` are the same recipe's other
+ * shapes, `.xs` its smallest size.
+ */
+button,
+a.button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.375rem;
+	height: 2rem;
+	padding: 0 0.625rem;
+	border: 1px solid var(--border);
+	background: var(--background);
+	color: var(--foreground);
+	font: 500 12px/1 var(--font-sans);
+	white-space: nowrap;
+	text-decoration: none;
+	cursor: pointer;
+	user-select: none;
+	transition:
+		background-color 0.15s,
+		border-color 0.15s,
+		color 0.15s,
+		box-shadow 0.15s;
+}
+button:hover,
+a.button:hover {
+	background: var(--muted);
+	color: var(--foreground);
+	text-decoration: none;
+}
+.dark button,
+.dark a.button {
+	border-color: var(--input);
+	background: color-mix(in oklab, var(--input) 30%, transparent);
+}
+.dark button:hover,
+.dark a.button:hover {
+	background: color-mix(in oklab, var(--input) 50%, transparent);
+}
+button:active:not(:disabled) {
+	transform: translateY(1px);
+}
+button:focus-visible,
+a.button:focus-visible {
+	outline: none;
+	border-color: var(--ring);
+	box-shadow: var(--focus);
+}
+button:disabled {
+	opacity: 0.5;
+	pointer-events: none;
+}
+button.ghost,
+.dark button.ghost {
+	border-color: transparent;
+	background: transparent;
+}
+button.ghost:hover {
+	background: var(--muted);
+}
+.dark button.ghost:hover {
+	background: color-mix(in oklab, var(--muted) 50%, transparent);
+}
+button.icon {
+	width: 2rem;
+	padding: 0;
+}
+button.xs {
+	height: 1.5rem;
+	padding: 0 0.5rem;
+}
+button.xs .lucide {
+	width: 0.75rem;
+	height: 0.75rem;
+}
+select {
+	appearance: none;
+	height: 2rem;
+	padding: 0 1.75rem 0 0.625rem;
+	border: 1px solid var(--input);
+	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23737373' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+		no-repeat right 0.5rem center / 1rem 1rem;
+	color: var(--foreground);
+	font: 400 12px/1 var(--font-sans);
+	cursor: pointer;
+	transition:
+		background-color 0.15s,
+		border-color 0.15s,
+		box-shadow 0.15s;
+}
+.dark select {
+	background-color: color-mix(in oklab, var(--input) 30%, transparent);
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a3a3a3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+.dark select:hover {
+	background-color: color-mix(in oklab, var(--input) 50%, transparent);
+}
+select:focus-visible {
+	outline: none;
+	border-color: var(--ring);
+	box-shadow: var(--focus);
+}
+input[type='checkbox'] {
+	position: relative;
+	display: inline-grid;
+	place-content: center;
+	flex-shrink: 0;
+	width: 1rem;
+	height: 1rem;
+	margin: 0;
+	appearance: none;
+	border: 1px solid var(--input);
+	background: transparent;
+	cursor: pointer;
+	transition:
+		background-color 0.15s,
+		border-color 0.15s,
+		box-shadow 0.15s;
+}
+.dark input[type='checkbox'] {
+	background: color-mix(in oklab, var(--input) 30%, transparent);
+}
+input[type='checkbox']:checked,
+.dark input[type='checkbox']:checked {
+	border-color: var(--primary);
+	background: var(--primary);
+}
+input[type='checkbox']:checked::after {
+	content: '';
+	width: 0.3rem;
+	height: 0.55rem;
+	margin-top: -0.125rem;
+	border: solid var(--primary-foreground);
+	border-width: 0 2px 2px 0;
+	transform: rotate(45deg);
+}
+input[type='checkbox']:focus-visible {
+	outline: none;
+	border-color: var(--ring);
+	box-shadow: var(--focus);
+}
+label.inline {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	font-size: 12px;
+	line-height: 1;
+	cursor: pointer;
+	user-select: none;
+}
+
+/*
+ * The chooser, on the one row with the brand and the theme: the driver a
+ * dropdown, the features a tab each beside it. The dropdown is shadcn's select
+ * written out by hand: a trigger that names what it picks and what is picked,
+ * ruled in the red the way the picked tab is, and a listbox hung under it. The
+ * tabs are shadcn's tab list over a set of radios: the radio stays in the
+ * label, unseen, so the keyboard and the form semantics are the browser's, and
+ * the label is the tab. A phone gets the brand and the theme on one row, the
+ * driver on the next, and the tabs under that as a strip that scrolls sideways.
+ */
+.chooser {
+	position: sticky;
+	top: 0;
+	z-index: 20;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 0.75rem;
+	padding: 0.5rem 1.5rem;
+	border-bottom: 1px solid color-mix(in oklab, var(--primary-ink) 22%, var(--border));
+	background: color-mix(
+		in oklab,
+		color-mix(in oklab, var(--primary-ink) 4%, var(--background)) 88%,
+		transparent
+	);
+	box-shadow: 0 1px 0 color-mix(in oklab, var(--foreground) 6%, transparent);
+	backdrop-filter: blur(10px);
+	-webkit-backdrop-filter: blur(10px);
+}
+.brand {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	margin-right: 0.5rem;
+}
+#theme {
+	margin-left: auto;
+}
+#theme:hover {
+	background: color-mix(in oklab, var(--primary-ink) 10%, transparent);
+	color: var(--primary-ink);
+}
+#theme:focus-visible {
+	border-color: var(--primary-ink);
+	box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary-ink) 30%, transparent);
+}
+.wordmark {
+	font-size: 14px;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+}
+.badge {
+	display: inline-flex;
+	align-items: center;
+	height: 1.25rem;
+	padding: 0 0.5rem;
+	border: 1px solid transparent;
+	background: var(--primary);
+	color: var(--primary-foreground);
+	font-size: 12px;
+	font-weight: 600;
+	letter-spacing: 0.01em;
+	white-space: nowrap;
+}
+/* A trigger and the list it opens, which hangs from it. */
+.pick {
+	position: relative;
+	min-width: 0;
+}
+/*
+ * The trigger reads as a sentence, `Driver GSAP ScrollTrigger`: what is being
+ * picked in the muted grey, what is picked in the page's own ink, and the red
+ * ruled under the pair so the two choices are found from across the room.
+ */
+button.pick-trigger {
+	justify-content: flex-start;
+	gap: 0.5rem;
+	max-width: 100%;
+	padding: 0 0.5rem 0 0.625rem;
+	box-shadow: inset 0 -2px 0 var(--primary-ink);
+}
+button.pick-trigger:focus-visible,
+button.pick-trigger[aria-expanded='true'] {
+	border-color: var(--primary-ink);
+	box-shadow:
+		0 0 0 3px color-mix(in oklab, var(--primary-ink) 30%, transparent),
+		inset 0 -2px 0 var(--primary-ink);
+}
+.pick-label {
+	color: var(--muted-foreground);
+	font-weight: 500;
+}
+.pick-value {
+	overflow: hidden;
+	font-weight: 600;
+	text-overflow: ellipsis;
+}
+.pick-trigger > .lucide {
+	margin-left: auto;
+	color: var(--muted-foreground);
+	transition: transform 0.15s;
+}
+.pick-trigger[aria-expanded='true'] > .lucide {
+	transform: rotate(180deg);
+}
+/* The list: shadcn's popover, under its trigger and never wider than the screen. */
+.pick-menu {
+	position: absolute;
+	top: calc(100% + 0.25rem);
+	left: 0;
+	z-index: 30;
+	width: max-content;
+	min-width: 100%;
+	max-width: min(24rem, calc(100vw - 2rem));
+	max-height: calc(100vh - var(--chrome) - 1rem);
+	padding: 0.25rem;
+	overflow: auto;
+	overscroll-behavior: contain;
+	background: var(--popover);
+	color: var(--popover-foreground);
+	box-shadow: var(--shadow-md), var(--hairline);
+}
+/*
+ * An option, and the one that is picked: a check in the red and the page's own
+ * ink, the rest lettered in the muted grey until a pointer or the keyboard is
+ * on them. The check keeps its column whether or not it is drawn, so the labels
+ * stand in one line.
+ */
+.pick-option {
+	display: grid;
+	grid-template-columns: 1rem minmax(0, 1fr);
+	align-items: center;
+	gap: 0 0.5rem;
+	padding: 0.4375rem 0.75rem 0.4375rem 0.5rem;
+	color: var(--muted-foreground);
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 1rem;
+	white-space: nowrap;
+	cursor: pointer;
+	user-select: none;
+	outline: none;
+	transition:
+		color 0.15s,
+		background-color 0.15s;
+}
+.pick-option > .lucide {
+	visibility: hidden;
+	color: var(--primary-ink);
+}
+.pick-option[aria-selected='true'] {
+	color: var(--foreground);
+	font-weight: 600;
+}
+.pick-option[aria-selected='true'] > .lucide {
+	visibility: visible;
+}
+.pick-option:not([aria-disabled='true']):hover,
+.pick-option:not([aria-disabled='true']):focus-visible {
+	background: color-mix(in oklab, var(--primary-ink) 9%, transparent);
+	color: var(--primary-ink);
+}
+.pick-option:not([aria-disabled='true']):active {
+	background: color-mix(in oklab, var(--primary-ink) 16%, transparent);
+}
+/* Off for a reason, and the reason is said under it rather than left to a tooltip. */
+.pick-option[aria-disabled='true'] {
+	cursor: not-allowed;
+}
+.pick-option[aria-disabled='true'] > .pick-option-label {
+	opacity: 0.5;
+}
+.pick-option[aria-disabled='true']:focus-visible {
+	background: color-mix(in oklab, var(--muted) 60%, transparent);
+}
+.pick-option-why {
+	grid-column: 2;
+	margin-top: 0.125rem;
+	color: var(--muted-foreground);
+	font-size: 11px;
+	font-weight: 400;
+	line-height: 1.45;
+	white-space: normal;
+}
+/* The features: their name, the way the trigger beside them carries its own, and the tabs. */
+.feature-tabs {
+	display: flex;
+	flex: 0 1 auto;
+	align-items: center;
+	gap: 0.625rem;
+	min-width: 0;
+	font-size: 12px;
+}
+fieldset.tabs {
+	display: flex;
+	flex: 0 1 auto;
+	flex-wrap: wrap;
+	align-items: stretch;
+	min-width: 0;
+	margin: 0;
+	padding: 2px;
+	border: 1px solid color-mix(in oklab, var(--foreground) 10%, var(--border));
+	background: color-mix(in oklab, var(--muted) 92%, var(--foreground));
+	color: var(--muted-foreground);
+}
+/*
+ * A tab, and the one tab that is picked. The picked one is marked by the red
+ * ruled under it and by the page's own ink above it, nothing else: no surface,
+ * no edge, no lift. The rest stay flat on the muted strip and lettered in the
+ * muted grey until a pointer is on them.
+ */
+label.radio {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	height: 1.625rem;
+	padding: 0 0.625rem;
+	color: var(--muted-foreground);
+	font-size: 12px;
+	font-weight: 500;
+	white-space: nowrap;
+	cursor: pointer;
+	user-select: none;
+	transition:
+		color 0.15s,
+		background-color 0.15s;
+}
+label.radio:hover:not(:has(input:checked)) {
+	background: color-mix(in oklab, var(--primary-ink) 9%, transparent);
+	color: var(--primary-ink);
+}
+label.radio:active:not(:has(input:checked)) {
+	background: color-mix(in oklab, var(--primary-ink) 16%, transparent);
+}
+/* Ruled in red and lettered in the page's own ink, so which one is on is read
+   from across the room rather than found by comparing greys. */
+label.radio:has(input:checked) {
+	box-shadow: inset 0 -2px 0 var(--primary-ink);
+	color: var(--foreground);
+	font-weight: 600;
+}
+label.radio:has(input:focus-visible) {
+	z-index: 1;
+	outline: 1px solid var(--primary-ink);
+	box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary-ink) 35%, transparent);
+}
+label.radio:has(input:checked:focus-visible) {
+	box-shadow:
+		0 0 0 3px color-mix(in oklab, var(--primary-ink) 35%, transparent),
+		inset 0 -2px 0 var(--primary-ink);
+}
+label.radio input {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	opacity: 0;
+	cursor: inherit;
+}
+/*
+ * A phone: the chooser scrolls away with the top of the page rather than
+ * riding over the picture. The brand and the theme share the first row, the
+ * driver's trigger takes the next, and the tabs the one after, as a strip that
+ * scrolls sideways rather than piling up.
+ */
+@media (max-width: 60rem) {
+	.chooser {
+		position: static;
+		padding: 0.5rem 1rem;
+	}
+	.brand {
+		order: -2;
+	}
+	#theme {
+		order: -1;
+	}
+	.pick,
+	.feature-tabs {
+		flex: 1 1 100%;
+	}
+	button.pick-trigger {
+		width: 100%;
+	}
+	.feature-tabs > .pick-label {
+		display: none;
+	}
+	fieldset.tabs {
+		flex: 1 1 auto;
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+	fieldset.tabs::-webkit-scrollbar {
+		display: none;
+	}
+}
+
+/*
+ * The copy, left-aligned with the panel below it, and beside it the code: what
+ * the combination imports, and the feature's setup. One column when there is
+ * no room for two.
+ */
+.intro {
+	display: grid;
+	grid-template-columns: minmax(0, 46rem) minmax(0, 1fr);
+	align-items: start;
+	gap: 0 var(--inset);
+}
+.copy {
+	max-width: 46rem;
+	padding: 4vh var(--inset) 2vh;
+}
+.copy h1 {
+	margin: 0;
+	font-size: 1.5rem;
+	font-weight: 600;
+	letter-spacing: -0.02em;
+	line-height: 1.2;
+}
+/*
+ * The title folds the copy under it the way the heads beside it fold their
+ * code, and is drawn as the card they are, with the same head: an edge, a
+ * ground that lights under the pointer, and a line at the far end saying what
+ * is inside. A chevron beside a bare title was read as an ornament. The same
+ * summary, then, at the size of a title rather than a label.
+ */
+.copy-panel {
+	border: 1px solid var(--border);
+	background: var(--card);
+	color: var(--card-foreground);
+	box-shadow: var(--lift);
+}
+.copy-panel > .title-head {
+	/* The chevron keeps the first line, whatever the title does on a narrow
+	   screen, so it never ends up stranded on a line of its own. */
+	align-items: flex-start;
+	gap: 0.25rem 0.625rem;
+	padding: 0.625rem 0.875rem;
+}
+.copy-panel > .title-head > h1 {
+	flex: 0 1 auto;
+	min-width: 0;
+}
+.copy-panel > .title-head > .lucide {
+	flex: none;
+	width: 1.125rem;
+	height: 1.125rem;
+	/* Centred on the first line of the title, not on the whole block. */
+	margin-top: 0.3rem;
+}
+/* On the title's own line where there is room, and under it where there is not. */
+.copy-panel > .title-head > .code-hint {
+	align-self: center;
+	white-space: nowrap;
+}
+.copy-panel[open] > .title-head {
+	border-bottom: 1px solid var(--border);
+}
+.copy-panel[open] > .title-head > .lucide {
+	transform: rotate(90deg);
+}
+.copy-body {
+	padding: 1rem 1rem 1.125rem;
+}
+.copy-body > :last-child {
+	margin-bottom: 0;
+}
+.copy p {
+	margin: 0 0 0.875rem;
+	font-size: 15px;
+	line-height: 1.65;
+}
+.copy.end {
+	padding: 3rem var(--inset) 12vh;
+}
+.copy.end p {
+	color: var(--muted-foreground);
+	font-size: 12px;
+}
+.code-column {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	min-width: 0;
+	padding: 4vh var(--inset) 2vh 0;
+}
+@media (max-width: 60rem) {
+	.intro {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.code-column {
+		padding: 0 var(--inset) 2vh;
+	}
+	/* Under the title and in line with it, rather than squeezing it. */
+	.copy-panel > .title-head > h1 {
+		flex-basis: calc(100% - 1.75rem);
+	}
+	.copy-panel > .title-head > .code-hint {
+		margin-left: 1.75rem;
+	}
+}
+/* What the host is responsible for: shadcn's alert, a title over a muted line. */
+.note {
+	margin: 1rem 0 0;
+	padding: 0.75rem 1rem;
+	/* The one thing beside the copy that is not the copy: edged, and lit on
+	   the side the eye lands on. */
+	border: 1px solid var(--border);
+	border-left: 2px solid var(--primary-ink);
+	background: var(--card);
+	color: var(--card-foreground);
+	font-size: 12px;
+	line-height: 1.625;
+	box-shadow: var(--lift);
+}
+.note-title {
+	margin-bottom: 0.125rem;
+	color: var(--foreground);
+	font-weight: 600;
+}
+.note p {
+	margin: 0;
+	color: var(--muted-foreground);
+}
+
+/*
+ * The code panels: a read-only one for the imports, an editable one for the
+ * setup, each a card folded until its head is clicked.
+ */
+.code {
+	overflow: hidden;
+	border: 1px solid var(--border);
+	background: var(--card);
+	color: var(--card-foreground);
+	box-shadow: var(--lift);
+}
+.code-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem 0.5rem;
+	padding: 0.5rem 0.75rem;
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 1rem;
+	cursor: pointer;
+	list-style: none;
+	user-select: none;
+}
+.code-head::-webkit-details-marker {
+	display: none;
+}
+.code-head > .lucide {
+	width: 0.875rem;
+	height: 0.875rem;
+	color: var(--muted-foreground);
+	transition: transform 0.15s;
+}
+.code[open] > .code-head > .lucide {
+	transform: rotate(90deg);
+}
+.code[open] > .code-head {
+	border-bottom: 1px solid var(--border);
+}
+.code-head:hover {
+	background: color-mix(in oklab, var(--muted) 50%, transparent);
+}
+.code-head:focus-visible {
+	outline: none;
+	box-shadow: inset 0 0 0 1px var(--ring);
+}
+.code-hint,
+.code-status {
+	color: var(--muted-foreground);
+	font-weight: 400;
+}
+.code-head .code-hint {
+	margin-left: auto;
+}
+.code-status.error {
+	color: var(--destructive);
+}
+.code-body,
+.code-wrap {
+	margin: 0;
+	font: 12px/1.6 var(--font-mono);
+	/* Four, not two: nesting is the only structure a panel of code has. */
+	tab-size: 4;
+}
+/* What the scanner in shared/highlight.ts named; everything else is plain. */
+.tok-comment {
+	color: var(--code-comment);
+	font-style: italic;
+}
+.tok-string {
+	color: var(--code-string);
+}
+.tok-number {
+	color: var(--code-number);
+}
+.tok-keyword {
+	color: var(--code-keyword);
+}
+.tok-type {
+	color: var(--code-type);
+}
+.tok-call {
+	color: var(--code-call);
+}
+.tok-property {
+	color: var(--code-property);
+}
+.tok-punct {
+	color: var(--code-punct);
+}
+.tok-tag {
+	color: var(--code-tag);
+}
+.tok-attr {
+	color: var(--code-attr);
+}
+.code-body {
+	display: block;
+	width: 100%;
+	padding: 0.5rem 0.75rem 0.75rem;
+	background: transparent;
+	color: var(--foreground);
+	white-space: pre;
+	overflow: auto;
+}
+/*
+ * The setup, editable: the same block as the ones it follows, in the same
+ * column, one tab inside the signature above it because that is where the body
+ * of a function goes. Its own text is transparent and a `pre` behind it, laid
+ * out to the same metrics and scrolled with it, carries the colour, so the
+ * block a reader can type into is lit like the ones they cannot; that it can
+ * be typed into is said by the caret and by the ring it takes on focus, not by
+ * standing it in a box of its own.
+ */
+.code-edit {
+	position: relative;
+}
+.code-edit > .code-body {
+	padding: 0 0.75rem 0 calc(0.75rem + 4ch);
+}
+#setup-shadow {
+	position: absolute;
+	inset: 0;
+	color: var(--foreground);
+	pointer-events: none;
+}
+textarea.code-body {
+	position: relative;
+	width: 100%;
+	max-height: 60vh;
+	border: none;
+	background: transparent;
+	color: transparent;
+	caret-color: var(--foreground);
+	/* The height follows the lines, so there is nothing to drag. */
+	resize: none;
+	transition: box-shadow 0.15s;
+}
+textarea.code-body::selection {
+	background: color-mix(in oklab, var(--ring) 45%, transparent);
+}
+/* A text field is a keyboard's whatever it was reached with, so the ring is on
+   plain focus rather than on the visible sort. */
+textarea.code-body:focus {
+	outline: none;
+	box-shadow: inset 0 0 0 1px var(--ring);
+}
+/*
+ * The signature and the brace the body sits between: shown, never edited, but
+ * still the reader's own code and lettered as it — the same scanner colours
+ * the signature, and what it passes over is the foreground the body is in.
+ * Neither is dimmed out of the function it belongs to for not being typeable.
+ */
+.code-wrap {
+	padding: 0.5rem 0.75rem 0;
+	color: var(--foreground);
+}
+.code-wrap:last-child {
+	padding: 0 0.75rem 0.625rem;
+}
+/*
+ * A block of code under its name; several to a panel, read as one file. The
+ * name is written as the comment a page would put there, but it is not one:
+ * it is how a reader tells the blocks apart, so it is lettered in the
+ * foreground and stands above the code rather than receding into it.
+ */
+.code-blocks .code-file {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0.25rem 0.75rem;
+	padding: 0.625rem 0.75rem 0;
+	color: var(--foreground);
+	font: 600 11px/1 var(--font-mono);
+	letter-spacing: 0.04em;
+}
+.code-blocks .code-file .code-hint {
+	font: 400 12px/1.3 var(--font-sans);
+}
+/* A head that opens `//` names nothing on disk: it is a comment the page would
+   have written, so it is slanted like one. It keeps the foreground all the
+   same, because it is still the thing that says which block this is. */
+.code-blocks .code-file.tok-comment {
+	font-style: italic;
+}
+.code-blocks .code-file + .code-body {
+	padding-top: 0.375rem;
+}
+/* The manifest, in the code: a file on this origin, so it is also the way to it. */
+a.code-link {
+	color: var(--primary-ink);
+	text-decoration: underline dotted;
+	text-underline-offset: 3px;
+}
+a.code-link:hover {
+	text-decoration-style: solid;
+}
+
+/*
+ * The `?`s beside `reels:` and `manifest:`, and the notes they open: where the
+ * ids and the ladder came from. A button sits at the end of a line of code and
+ * must not move it, so it is sized in the code's own em and centred on the
+ * row's own middle, which keeps it inside the line box the code already
+ * reserves; it carries no box of its own: the mark is the glyph, in the code's
+ * own foreground so it reads as part of the line, and in the same ink as that
+ * code's links once it is under the pointer or open.
+ */
+button.help,
+.dark button.help {
+	width: 1.4em;
+	height: 1.4em;
+	margin-left: 0.5em;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--foreground);
+	font: inherit;
+	vertical-align: middle;
+}
+button.help .lucide {
+	width: 1.25em;
+	height: 1.25em;
+}
+button.help:hover,
+button.help[aria-expanded='true'],
+.dark button.help:hover,
+.dark button.help[aria-expanded='true'] {
+	background: none;
+	color: var(--primary-ink);
+}
+/* The note: shadcn's popover, placed by main.ts. */
+.help-note {
+	position: fixed;
+	width: min(34rem, calc(100vw - 1rem));
+	max-height: calc(100vh - 1rem);
+	margin: 0;
+	padding: 0.75rem 0.875rem 0.875rem;
+	overflow: auto;
+	border: 0;
+	background: var(--popover);
+	color: var(--popover-foreground);
+	font-size: 12px;
+	line-height: 1.625;
+	box-shadow: var(--shadow-md), var(--hairline);
+}
+.help-note h2 {
+	margin: 0 0 0.25rem;
+	font-size: 14px;
+	font-weight: 500;
+	line-height: 1.25rem;
+}
+.help-note p {
+	margin: 0.5rem 0 0;
+	color: var(--muted-foreground);
+}
+/* The cross-reference in a note's prose, which opens the other note in its place. */
+.help-note .note-link {
+	width: auto;
+	height: auto;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-decoration: underline;
+	text-decoration-style: dotted;
+	text-underline-offset: 3px;
+}
+.help-note .note-link:hover {
+	color: var(--foreground);
+	text-decoration-style: solid;
+}
+.help-note pre {
+	margin: 0.5rem 0 0;
+	padding: 0.5rem 0.625rem;
+	overflow-x: auto;
+	background: var(--muted);
+	color: var(--foreground);
+	font: 12px/1.6 var(--font-mono);
+	/* The panel's own, so a sample here indents like the code beside it. */
+	tab-size: 4;
+}
+
+/* Sections and pictures. */
+.tall {
+	height: 300vh;
+	position: relative;
+}
+.tall.short {
+	height: 100vh;
+}
+/*
+ * `clip-path` rather than `overflow: hidden`: both crop the picture to the box,
+ * but overflow makes this a scroll container, and a `position: sticky` child
+ * then has nothing to stick to. The HUD is such a child.
+ */
+.reel {
+	position: relative;
+	height: 100vh;
+	clip-path: inset(0);
+	background: #000;
+	/* The foot is the only child in flow, and it belongs at the bottom of the box. */
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-end;
+}
+.reel.sticky {
+	position: sticky;
+	top: 0;
+}
+.reel canvas,
+.reel img.poster,
+.reel .framework canvas {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.reel .framework,
+.reel scrub-reel {
+	position: absolute;
+	inset: 0;
+}
+/*
+ * A reel with a pointer driver on it, rather than a scroll. Horizontal drags
+ * are its; a vertical swipe stays the page's, as a wheel past either end does.
+ */
+.reel.scrubbable {
+	cursor: ew-resize;
+	touch-action: pan-y;
+}
+.reel:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: -2px;
+}
+/*
+ * The foot holds the HUD and whatever a feature stands above it. Sticky, not
+ * absolute: the reel box is pinned for most of a section but it still enters
+ * from below and leaves above, and an absolute foot swings a viewport's worth
+ * of travel at each end. It sits at the foot of the box, and sticky lifts it
+ * to the bottom of the screen while the box still hangs below, clamping to the
+ * box on the way out, so it arrives with the picture and leaves with it. The
+ * inset holds it off the screen and the margin holds it off the reel, since
+ * the sticky inset is measured to the border box and takes no notice of the
+ * margin.
+ */
+.foot {
+	position: sticky;
+	bottom: var(--inset);
+	z-index: 3;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.375rem;
+	max-width: calc(100% - var(--inset) * 2);
+	margin: 0 var(--inset) var(--inset);
+}
+/* The HUD and a caption: cards floated on the picture, the page's own colours behind a blur. */
+.hud,
+.caption {
+	background: color-mix(in oklab, var(--background) 82%, transparent);
+	color: var(--foreground);
+	box-shadow: var(--hairline);
+	backdrop-filter: blur(8px);
+	-webkit-backdrop-filter: blur(8px);
+}
+.hud {
+	max-width: 100%;
+	padding: 0.5rem 0.625rem;
+	font: 12px/1.5 var(--font-mono);
+	white-space: pre-wrap;
+}
+.bar {
+	position: absolute;
+	left: 0;
+	top: 0;
+	height: 3px;
+	width: 0;
+	background: var(--primary-ink);
+	z-index: 2;
+}
+/*
+ * A marker's caption: one line above the HUD, on the same footing. It keeps
+ * its box while hidden, and an empty one still holds a line, so the HUD never
+ * moves when a caption comes or goes.
+ */
+.caption {
+	padding: 0.375rem 0.625rem;
+	font-size: 13px;
+	font-weight: 500;
+	line-height: 1.4;
+	pointer-events: none;
+	transition: opacity 0.2s;
+}
+.caption:empty::before {
+	content: '\200b';
+}
+.caption[hidden] {
+	display: block;
+	opacity: 0;
+}
+
+/*
+ * The product story: the picture holds the left half of the screen for the
+ * section's travel while the copy, one screen per block, passes on the right,
+ * in the section's own flow. The page shows through the reel's box, which is
+ * the point of an alpha reel. On a narrow screen the picture takes the top of
+ * the screen instead and the copy passes under it.
+ */
+.tall.product .reel {
+	width: 50%;
+	background: transparent;
+}
+.tall.product .story {
+	position: absolute;
+	top: 0;
+	right: 0;
+	width: 50%;
+	height: 100%;
+}
+.story-block {
+	display: grid;
+	align-content: center;
+	gap: 0.75rem;
+	height: var(--screen, 100vh);
+	padding: 0 clamp(1.5rem, 6vw, 5rem);
+}
+.story-block .eyebrow {
+	color: var(--primary-ink);
+	font: 500 12px/1 var(--font-mono);
+	letter-spacing: 0.12em;
+}
+.story-block h2 {
+	margin: 0;
+	font-size: clamp(2rem, 4.4vw, 3.75rem);
+	font-weight: 700;
+	line-height: 1.02;
+	letter-spacing: -0.03em;
+}
+.story-block p {
+	margin: 0;
+	max-width: 30rem;
+	color: var(--muted-foreground);
+	font-size: clamp(1rem, 1.2vw, 1.125rem);
+	line-height: 1.6;
+}
+/* A block's lines rise in as it comes on screen, and drop back as it leaves. */
+.story-block > * {
+	opacity: 0;
+	transform: translateY(22px);
+	transition:
+		opacity 0.6s cubic-bezier(0.2, 0.7, 0.15, 1),
+		transform 0.6s cubic-bezier(0.2, 0.7, 0.15, 1);
+}
+.story-block > :nth-child(2) {
+	transition-delay: 0.08s;
+}
+.story-block > :nth-child(3) {
+	transition-delay: 0.16s;
+}
+.story-block.is-live > * {
+	opacity: 1;
+	transform: none;
+}
+@media (max-width: 60rem) {
+	.tall.product .reel {
+		width: 100%;
+		height: calc(var(--screen, 100vh) * 0.45);
+	}
+	.tall.product .story {
+		width: 100%;
+	}
+	.story-block {
+		padding-top: calc(var(--screen, 100vh) * 0.45);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.story-block > * {
+		transition: none;
+	}
+}
+
+/*
+ * The stage takes the whole width, and a screen's height at the least, so
+ * that a short preview, or a feature that threw before it drew anything, still
+ * leaves the docked card a floor to stand on.
+ *
+ * `clip-path` for the reason `.reel` has one: it crops the card to the stage,
+ * so the card rises into view with the stage's top edge instead of hanging
+ * over the copy above it, and unlike `overflow` it leaves the sticky dock
+ * something to stick to.
+ */
+.stage-wrap {
+	position: relative;
+	/* A column, so that the dock stands at the foot of the floor and not at the
+	   foot of whatever the stage holds, which may be a good deal shorter. */
+	display: flex;
+	flex-direction: column;
+	min-height: calc(100vh - var(--chrome));
+	clip-path: inset(0);
+	/* Where a picked combination puts the page: the stage right under the chooser. */
+	scroll-margin-top: var(--chrome);
+}
+#stage {
+	flex: 1 0 auto;
+	min-width: 0;
+}
+/*
+ * The dock: a sticky line of no height at the foot of the stage. It rides the
+ * bottom of the screen for as long as the stage spans it and leaves with the
+ * stage's own foot, and the card hangs up from it, over the picture, taking
+ * nothing out of the stage's width.
+ */
+.dock {
+	position: sticky;
+	bottom: 0;
+	z-index: 15;
+	height: 0;
+}
+/*
+ * Controls and live readouts: a card in the bottom-left corner of the screen,
+ * on the same footing as a reel's HUD, which is lifted clear of it below. It
+ * folds to its head, for a look at the picture under it.
+ */
+.info {
+	position: absolute;
+	bottom: var(--inset);
+	left: var(--inset);
+	width: 26rem;
+	max-width: calc(100% - var(--inset) * 2);
+	/* `--room` is how much of the stage is on screen, measured in main.ts. Never
+	   less than the head, which the stage's own crop then takes care of. */
+	max-height: max(2.125rem, calc(var(--room, 100vh) - var(--inset) * 2));
+	overflow: auto;
+	overscroll-behavior: contain;
+	border: 1px solid var(--border);
+	background: color-mix(in oklab, var(--card) 90%, transparent);
+	color: var(--card-foreground);
+	box-shadow: var(--shadow-md);
+	backdrop-filter: blur(10px);
+	-webkit-backdrop-filter: blur(10px);
+	font-size: 12px;
+	line-height: 1.625;
+}
+/* Sized to what it holds rather than to the column: a small table, or a wide one. */
+.info.fit {
+	width: max-content;
+}
+/* The head stays put while a long readout scrolls under it. */
+.info-head {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	background: var(--card);
+}
+.info[open] > .info-head {
+	border-bottom: 1px solid var(--border);
+}
+.info[open] > .info-head > .lucide {
+	transform: rotate(90deg);
+}
+.info-body {
+	padding: 0.75rem 1rem 1rem;
+}
+/*
+ * A reel's HUD wants the same corner, so it stands on the card: `--dock` is
+ * the card's height, measured in main.ts, and nothing while there is no card.
+ * In the loop the foot is not sticky, so it is its margin that gives way.
+ */
+.stage-wrap.docked .foot {
+	bottom: calc(var(--inset) + var(--dock, 0px) + 0.375rem);
+}
+.stage-wrap.docked .loop-lap .foot {
+	bottom: auto;
+	margin-bottom: calc(var(--inset) + var(--dock, 0px) + 0.375rem);
+}
+@media (max-width: 60rem) {
+	.stage-wrap {
+		scroll-margin-top: 0;
+	}
+	/* Half the screen at most: the picture is the other half. */
+	.info {
+		max-height: max(2.125rem, min(55vh, calc(var(--room, 100vh) - var(--inset) * 2)));
+	}
+}
+.controls {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	align-items: center;
+	margin: 0 0 0.75rem;
+	> span {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		align-items: center;
+	}
+}
+.controls:empty {
+	display: none;
+}
+.readout pre {
+	margin: 0.5rem 0;
+	padding: 0.5rem 0.625rem;
+	background: var(--muted);
+	font: 12px/1.6 var(--font-mono);
+	overflow-x: auto;
+	white-space: pre-wrap;
+}
+.readout > :first-child {
+	margin-top: 0;
+}
+.readout p {
+	margin: 0.5rem 0 0;
+	color: var(--muted-foreground);
+	overflow-wrap: anywhere;
+}
+/* What a feature threw: shadcn's destructive tint. */
+.readout p.error {
+	padding: 0.5rem 0.625rem;
+	background: color-mix(in oklab, var(--destructive) 10%, transparent);
+	color: var(--destructive);
+}
+.dark .readout p.error {
+	background: color-mix(in oklab, var(--destructive) 20%, transparent);
+}
+
+/* Tables: shadcn's, rows ruled and lit on hover, the last one unruled. */
+table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 12px;
+}
+/* The heading names the columns rather than being one of them, so its rule is
+   the one rule in the table that is drawn in the ink. */
+th {
+	height: 2.5rem;
+	padding: 0 0.5rem;
+	border-bottom: 1px solid color-mix(in oklab, var(--foreground) 45%, transparent);
+	color: var(--foreground);
+	font-weight: 600;
+	text-align: left;
+	white-space: nowrap;
+	vertical-align: middle;
+}
+td {
+	padding: 0.5rem;
+	border-bottom: 1px solid var(--border);
+	color: var(--muted-foreground);
+	white-space: nowrap;
+	vertical-align: middle;
+}
+tbody tr:last-child td {
+	border-bottom: 0;
+}
+tbody tr {
+	transition: background-color 0.15s;
+}
+tbody tr:hover {
+	background: color-mix(in oklab, var(--muted) 50%, transparent);
+}
+/*
+ * The rung that won, and the reels holding a decoder: the row a reader is
+ * looking for among rows that are only there to be compared against it. It
+ * carries a lit ground, the full foreground and a mark down its left edge,
+ * so which row it is survives a glance at a table of ticking numbers.
+ */
+tr.picked,
+tr.live {
+	background: color-mix(in oklab, var(--foreground) 8%, transparent);
+	box-shadow: inset 2px 0 0 var(--primary-ink);
+}
+tr.picked td,
+tr.live td {
+	color: var(--foreground);
+	font-weight: 500;
+}
+tr.picked td:last-child {
+	color: var(--primary-ink);
+	font-weight: 600;
+}
+/* About to hand its decoder back: on its way out, not idle. */
+tr.going td {
+	color: var(--primary-ink);
+	font-weight: 500;
+}
+
+/* A small live table: sized to its content, and steady while numbers tick. */
+table.compact {
+	width: auto;
+	font-variant-numeric: tabular-nums;
+}
+table.compact td,
+table.compact th {
+	height: auto;
+	padding: 0.3rem 0.55rem;
+}
+table.compact td:not(:first-child),
+table.compact th:not(:first-child) {
+	text-align: right;
+}
+/* The ladder's second column is a name, like its first, and reads from the left. */
+table.ladder td:nth-child(2),
+table.ladder th:nth-child(2) {
+	text-align: left;
+}
+/*
+ * A table longer than the card it stands in: it scrolls in a box of its own,
+ * under a heading that stays where it is, so the card never has to. The
+ * heading's rule is drawn as a shadow here, since a collapsed border stays
+ * behind with the table when its cell sticks.
+ */
+.table-scroll {
+	max-height: min(15rem, 34vh);
+	overflow: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: thin;
+	box-shadow: var(--hairline);
+}
+/* As wide as its box, so the box's edge is the table's and not a gap beside it. */
+.table-scroll > table {
+	width: 100%;
+}
+.table-scroll thead th {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	border-bottom: 0;
+	background: var(--card);
+	box-shadow: inset 0 -1px 0 color-mix(in oklab, var(--foreground) 45%, transparent);
+}
+/* A heading's widest value, laid out and never seen: the column's width from the start. */
+table.compact th[data-widest]::after {
+	content: attr(data-widest);
+	display: block;
+	height: 0;
+	overflow: hidden;
+	visibility: hidden;
+}
+
+/* Progressive: the byte map. Grey is bytes from the front, red the seek island, the tick the frame asked for. */
+.bars {
+	position: relative;
+	height: 1.5rem;
+	margin: 0 0 0.5rem;
+	background: var(--muted);
+	box-shadow: var(--hairline);
+	overflow: hidden;
+}
+.bars div {
+	position: absolute;
+	top: 0;
+	height: 100%;
+}
+.bars .prefix {
+	background: var(--chart-2);
+}
+.bars .island {
+	background: var(--primary-ink);
+}
+.bars .req {
+	width: 2px;
+	background: var(--foreground);
+}
+/*
+ * The same map in a table, a reel to a row: as low as the text beside it, and
+ * dimmed with its row while the reel has no decoder to keep it true. Its column
+ * is the one that gives: the heading asks for a width, and on a card the screen
+ * has capped the map takes what the text leaves, down to a floor.
+ */
+td > .bars {
+	min-width: 3rem;
+	height: 0.625rem;
+	margin: 0;
+}
+tr:not(.live) > td > .bars {
+	opacity: 0.55;
+}
+table.compact th.map {
+	width: 9rem;
+	text-align: left;
+}
+/* A phone: the columns give up their gutters, so the floor is never reached. */
+@media (max-width: 30rem) {
+	table.compact:has(.bars) td,
+	table.compact:has(.bars) th {
+		padding-inline: 0.3rem;
+	}
+}
+/* A legend under a table the card is sized to: it wraps to the table, and sets no width of its own. */
+.info.fit .readout p.legend {
+	width: 0;
+	min-width: 100%;
+}
+/*
+ * A framed picture: a box of its own shape rather than the screen's. The
+ * preview layout is one, a box rather than a scrolled section, for a feature
+ * whose subject is not the scroll. Same slot, same host, less page. A section
+ * is framed when the feature sizes it, which the picker does: its box is as
+ * wide as the viewport being tried, up to the stage's own width, and is pinned
+ * while the section scrolls. As wide as the stage unless the feature says
+ * otherwise, and against the right edge, since the card docked in the
+ * bottom-left corner would otherwise cover most of a narrow one.
+ * Never taller than the screen under the chooser; the picture covers the box,
+ * so a capped height crops it rather than squashing it.
+ */
+.framed {
+	width: 100%;
+	margin: 0 0 0 auto;
+}
+.framed .reel {
+	height: auto;
+	aspect-ratio: 16 / 9;
+	max-height: calc(100vh - var(--chrome));
+}
+/* Its hairline, inside the box: the clip-path would take one drawn outside it. */
+.framed .reel::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: 4;
+	box-shadow: inset var(--hairline);
+	pointer-events: none;
+}
+/* A framed picture draws no HUD by default, and an empty foot would still hold its margin. */
+.framed .reel .foot:has(> .hud[hidden]) {
+	display: none;
+}
+.framed scrub-reel {
+	position: absolute;
+	inset: 0;
+}
+/*
+ * Pinned under the chooser, not behind it: the box is no taller than the
+ * screen there, so all of it is in sight. On a phone the chooser scrolls away
+ * with the page and the box pins to the top.
+ */
+.tall.framed .reel.sticky {
+	top: var(--chrome);
+}
+@media (max-width: 60rem) {
+	.tall.framed .reel.sticky {
+		top: 0;
+	}
+}
+
+/*
+ * The native infinite scroll host: the loop lives in a box, since this page
+ * has a top and a bottom and the loop has neither. The layer is sticky for the
+ * box's whole scroll range and carries the page, translated to the folded
+ * coordinate; the runway under it is empty. `--screen` is the box's height,
+ * set by the host: the box's own `100vh`.
+ */
+.loop-box {
+	position: relative;
+	height: calc(100vh - var(--chrome));
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: none;
+	background: var(--background);
+}
+.loop-box::-webkit-scrollbar {
+	display: none;
+}
+.loop-layer {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	height: 100%;
+	overflow: hidden;
+}
+.loop-paper {
+	will-change: transform;
+}
+.loop-lap .tall {
+	height: calc(var(--screen, 100vh) * 3);
+}
+.loop-lap .tall.short {
+	height: var(--screen, 100vh);
+}
+/* Pinned by the host's transform, not `sticky`: sticky would measure the runway. */
+.loop-lap .reel {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: var(--screen, 100vh);
+}
+/* A framed picture keeps its own shape, no taller than the box's screen. */
+.loop-lap .framed .reel {
+	height: auto;
+	max-height: var(--screen, 100vh);
+}
+/* At the picture's foot for good: the picture itself rides in and out. */
+.loop-lap .foot {
+	position: relative;
+	bottom: auto;
+}
+/* Stands where a section would be at the folded coordinate; measured, never seen. */
+.loop-ghost {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 1px;
+	visibility: hidden;
+	pointer-events: none;
+}
+/* The cap: the screen the lap opens on, drawn again after its last section. */
+.loop-cap {
+	display: grid;
+	place-content: center;
+	gap: 1.25rem;
+	height: var(--screen, 100vh);
+	background: var(--background);
+	text-align: center;
+	font-weight: 700;
+	font-size: 22px;
+	letter-spacing: 0.1em;
+}
+.loop-cap svg {
+	width: min(30vh, 220px);
+	margin: 0 auto;
+}
+.loop-cap .face {
+	fill: var(--primary-ink);
+}
+.loop-cap .eye {
+	fill: var(--primary-foreground);
+}
+.loop-cap .smile {
+	fill: none;
+	stroke: var(--primary-foreground);
+}
+.loop-cap p {
+	margin: 0;
+}
+
+/*
+ * The Fold and Runway panel is runway-scroll's own and stands in the bottom-left
+ * corner of the screen, which is where the docked card and the HUDs live, so
+ * here it takes the bottom-right instead.
+ */
+body > .runway-probe {
+	right: 0;
+	left: auto;
+}
+
+/* On a phone the chooser is not sticky, and a strip of page is left above and below the loop to scroll by. */
+@media (max-width: 60rem) {
+	.loop-box {
+		height: calc(100vh - var(--inset) * 2);
+	}
+}
