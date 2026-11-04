@@ -285,14 +285,14 @@ describe('README.md', () => {
 		}
 	});
 
-	it('installs this version, from its tag on webflow/wf-scrubreel', () => {
+	it('installs this version, from its tag on webflow/scrubreel', () => {
 		const installs = [...readme.matchAll(/\bscrubreel@github:([\w.-]+\/[\w.-]+)#v([^\s`]+)/g)];
 		expect(installs.length).toBeGreaterThan(0);
 		for (const [line, repository, version] of installs) {
-			expect(repository, line).toBe('webflow/wf-scrubreel');
+			expect(repository, line).toBe('webflow/scrubreel');
 			expect(version, line).toBe(pkg.version);
 		}
-		expect(pkg.repository).toBe('github:webflow/wf-scrubreel');
+		expect(pkg.repository).toBe('github:webflow/scrubreel');
 		// A prompt that installs names the same tag, and so does the run's baseline prompt.
 		const { evals } = JSON.parse(read(root, 'evals', 'evals.json')) as {
 			evals: { prompt: string; baseline_prompt: string }[];
@@ -305,7 +305,7 @@ describe('README.md', () => {
 			for (const [line, repository, version] of text.matchAll(
 				/\bscrubreel@github:([\w.-]+\/[\w.-]+)#v([^\s`]+)/g
 			)) {
-				expect(repository, line).toBe('webflow/wf-scrubreel');
+				expect(repository, line).toBe('webflow/scrubreel');
 				expect(version, line).toBe(pkg.version);
 			}
 		// The old home's tags carry no guide, and four of them outrank 0.1.1.
