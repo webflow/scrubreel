@@ -483,4 +483,4 @@ stays dist-free.
 
 ## License
 
-MIT. Portions derived from activeframe, © Active Theory. See `NOTICE`.
+[MIT](LICENSE) © Webflow, Inc. Written by Josh Kirk. Portions derived from activeframe, © Active Theory: see `NOTICE`.

@@ -3,6 +3,7 @@
 	"version": "0.1.1",
 	"description": "Scroll-scrubbed, frame-accurate video via WebCodecs: a progressive .reel decoder, worker client, ladder picker and encoder CLI",
 	"license": "MIT",
+	"author": "Josh Kirk (https://x.com/joshgkirk)",
 	"private": true,
 	"type": "module",
 	"repository": "github:webflow/scrubreel",
