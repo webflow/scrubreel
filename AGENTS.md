@@ -25,7 +25,7 @@ node scripts/release.mjs x.y.z   # from a clean main: bump, changelog, verify, t
 
 Node 22.12 or later, pnpm 11. The encoder tests need `ffmpeg` and `ffprobe` on PATH; a codec whose encoder this ffmpeg lacks is skipped. An SVT-AV1 that refuses frames under 64 px tall (Homebrew's ffmpeg 7.1 ships one) fails `test/encoder/ladder.test.ts` and the browser project's setup, whose test clip is 64×36; CI installs a static ffmpeg 8.1, which accepts it.
 
-The docs and demo site lives in [webflow/wf-library-docs](https://github.com/webflow/wf-library-docs), which vendors `dist/` from this checkout (`npm run sync:scrubreel` at that repo's root).
+The docs and demo site lives in [webflow/library-docs](https://github.com/webflow/library-docs), which vendors `dist/` from this checkout (`npm run sync:scrubreel` at that repo's root).
 
 The demos' GSAP host runs GSAP 3, from npm (`examples/demos/package.json`). The library itself doesn't import GSAP: `scrollTriggerVars()` only shapes the vars a ScrollTrigger takes.
 

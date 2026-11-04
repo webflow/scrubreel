@@ -5,9 +5,9 @@
 	"license": "MIT",
 	"private": true,
 	"type": "module",
-	"repository": "github:webflow/wf-scrubreel",
+	"repository": "github:webflow/scrubreel",
 	"homepage": "https://scrubreel.js.org",
-	"bugs": "https://github.com/webflow/wf-scrubreel/issues",
+	"bugs": "https://github.com/webflow/scrubreel/issues",
 	"packageManager": "pnpm@11.3.0",
 	"engines": {
 		"node": ">=22.12.0"

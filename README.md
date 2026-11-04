@@ -24,7 +24,7 @@ ScrollTrigger, Lenis, a plain `scroll` listener) one frame index at a time.
 
 Derived from Active Theory's [activeframe](https://github.com/activetheory/activeframe)
 (MIT); `.reel` and `.af` are the same bytes.
-[`docs/upstream.md`](https://github.com/webflow/wf-scrubreel/blob/main/docs/upstream.md),
+[`docs/upstream.md`](https://github.com/webflow/scrubreel/blob/main/docs/upstream.md),
 in the repository, catalogs the differences.
 
 ## Hand it to an agent
@@ -36,7 +36,7 @@ Everything an AI coding agent needs to use scrubreel well ships in the package:
   apart, what to verify, how the docs sites pace and frame a reel
   (`references/taste.md`), and the few settings that trade one thing for
   another. It is an [Agent Skill](https://agentskills.io), so it can also be
-  installed for your agent with `npx skills add webflow/wf-scrubreel`.
+  installed for your agent with `npx skills add webflow/scrubreel`.
 - **The types**, `dist/*.d.ts`, with the contract of each option that needs
   one, and this README and `docs/` beside them.
 - **The checks**: `scrubreel inspect <file.reel>` says what is in a file, and
@@ -46,7 +46,7 @@ Everything an AI coding agent needs to use scrubreel well ships in the package:
 
 A prompt to start from:
 
-> Add scrubreel to this project: encode ./master.mp4 into public/reels and scrub it with the scroll in a sticky hero section. If scrubreel isn't installed, install it from its release tag: `npm install scrubreel@github:webflow/wf-scrubreel#v0.1.1`, or the same with the project's package manager. Then read node_modules/scrubreel/skills/scrubreel/SKILL.md and follow it. Before you call it done, run its verify steps, in a real browser where they need one, and tell me what you checked, what `scrubreel inspect` says about the file, and what I have to do before it goes live.
+> Add scrubreel to this project: encode ./master.mp4 into public/reels and scrub it with the scroll in a sticky hero section. If scrubreel isn't installed, install it from its release tag: `npm install scrubreel@github:webflow/scrubreel#v0.1.1`, or the same with the project's package manager. Then read node_modules/scrubreel/skills/scrubreel/SKILL.md and follow it. Before you call it done, run its verify steps, in a real browser where they need one, and tell me what you checked, what `scrubreel inspect` says about the file, and what I have to do before it goes live.
 
 There is one more in [`skills/scrubreel/assets/prompts.json`](skills/scrubreel/assets/prompts.json),
 for a reel that downloads whole before it plays.
@@ -72,7 +72,7 @@ host with `npx scrubreel check` before calling the work done.
 ## Install
 
 ```bash
-pnpm add scrubreel@github:webflow/wf-scrubreel#v0.1.1
+pnpm add scrubreel@github:webflow/scrubreel#v0.1.1
 ```
 
 Needs `moduleResolution: bundler | node16 | nodenext`. Browser side: any

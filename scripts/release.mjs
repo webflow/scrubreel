@@ -34,9 +34,9 @@ if (!libraryVersion.test(skill)) {
 	process.exit(1);
 }
 const readme = readFileSync('README.md', 'utf8');
-const install = /\bscrubreel@github:webflow\/wf-scrubreel#v[^\s`]+/g;
+const install = /\bscrubreel@github:webflow\/scrubreel#v[^\s`]+/g;
 if (!readme.match(install)) {
-	console.error('README.md has no scrubreel@github:webflow/wf-scrubreel#v<version> to install');
+	console.error('README.md has no scrubreel@github:webflow/scrubreel#v<version> to install');
 	process.exit(1);
 }
 
@@ -46,7 +46,7 @@ writeFileSync('package.json', JSON.stringify(pkg, null, '\t') + '\n');
 writeFileSync(SKILL, skill.replace(libraryVersion, `$1'${version}'`));
 writeFileSync(
 	'README.md',
-	readme.replace(install, `scrubreel@github:webflow/wf-scrubreel#v${version}`)
+	readme.replace(install, `scrubreel@github:webflow/scrubreel#v${version}`)
 );
 // The prompts that install name the tag too, and the runs carry them word for word.
 const PROMPTS = 'skills/scrubreel/assets/prompts.json';
@@ -54,7 +54,7 @@ const EVALS = 'evals/evals.json';
 for (const file of [PROMPTS, EVALS]) {
 	writeFileSync(
 		file,
-		readFileSync(file, 'utf8').replace(install, `scrubreel@github:webflow/wf-scrubreel#v${version}`)
+		readFileSync(file, 'utf8').replace(install, `scrubreel@github:webflow/scrubreel#v${version}`)
 	);
 }
 
