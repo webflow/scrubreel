@@ -89,7 +89,7 @@ Both prompts again, with the guide only, each read afterwards by a second agent 
 
 ### What changed after them
 
-- The prompts: `add` installs from the release tag by its command, since `scrubreel.js.org/llms.txt` isn't served yet, and asks what is left to do before the site goes live. `fix-range` asks the agent to check every server the reel is on, to fix what the project's own files control, and to say what any other host has to change, with the command to check it there.
+- The prompts: `add` installs from the release tag by its command, since `skyline.webflow.io/scrubreel/llms.txt` isn't served yet, and asks what is left to do before the site goes live. `fix-range` asks the agent to check every server the reel is on, to fix what the project's own files control, and to say what any other host has to change, with the command to check it there.
 - The guide: a portrait rung for a stage that fills the screen, a codec that never wins encoded again without it, the handoff and a poster in the HTML for a hero, `reels.reel()?.mode` and a debug handle for development only, every rung on every server checked, a phone and a build in Verify, and a "When you're done" that stops the servers and leads the report with what a visitor will see change.
 - The library: the encoder warns about rungs no browser picks; `scrubreel check` gives the span of a wrong `206` and calls out a missing content type; `scrubreelHandoffPlugin` puts the handoff after the viewport `<meta>`, since above it a phone downloaded a landscape rung it never opened (found while checking the guide's handoff advice for this grader).
 - The grader: everything in "What the grader checks" that isn't in the 2026-10-05 version, and the new `fix-host` run.

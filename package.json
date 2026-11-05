@@ -7,7 +7,7 @@
 	"private": true,
 	"type": "module",
 	"repository": "github:webflow/scrubreel",
-	"homepage": "https://scrubreel.js.org",
+	"homepage": "https://skyline.webflow.io/scrubreel",
 	"bugs": "https://github.com/webflow/scrubreel/issues",
 	"packageManager": "pnpm@11.3.0",
 	"engines": {
