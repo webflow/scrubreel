@@ -1,7 +1,7 @@
 /**
  * Where the library's warnings go. `null` silences it; the default is console warn/error only.
  * Each call passes a message code, which `docs/messages.md` and
- * https://scrubreel.js.org/messages explain, then the values that locate the problem: a URL, a
+ * https://skyline.webflow.io/scrubreel/messages explain, then the values that locate the problem: a URL, a
  * status, an `Error`.
  */
 export interface ReelLogger {
@@ -10,7 +10,8 @@ export interface ReelLogger {
 	error?(code: string, ...values: unknown[]): void;
 }
 
-const link = (code: string) => `https://scrubreel.js.org/messages#${code.toLowerCase()}`;
+const link = (code: string) =>
+	`https://skyline.webflow.io/scrubreel/messages#${code.toLowerCase()}`;
 
 export const consoleLogger: ReelLogger = {
 	warn: (code, ...values) => console.warn(`[scrubreel] ${code}`, ...values, link(code)),
