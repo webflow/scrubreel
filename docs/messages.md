@@ -1,8 +1,9 @@
 # Messages
 
 Every warning the library logs and every error it throws starts with a code.
-A console line reads `[scrubreel] W3 <values> https://skyline.webflow.io/scrubreel/messages#w3`.
-A thrown error's message reads `scrubreel E5 <values> https://skyline.webflow.io/scrubreel/messages#e5`.
+A console line reads `[scrubreel] W3 <values>`.
+A thrown error's message reads `scrubreel E5 <values>`.
+This file ships in the package, at `node_modules/@webflow/scrubreel/docs/messages.md`.
 The values locate the problem: a URL, a status, a selector. A custom `logger`
 gets the code first, then the values.
 

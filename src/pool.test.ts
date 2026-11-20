@@ -125,9 +125,9 @@ describe('ReelPool', () => {
 	it('refuses a releaseReach that does not exceed armReach', () => {
 		// The arm/release gap is what stops a reel parked on the threshold from
 		// arming and releasing on alternate frames.
-		expect(() => pool(specs(['a']), { armReach: 100, releaseReach: 100 })).toThrow(/E20 100 100 /);
-		expect(() => pool(specs(['a']), { armReach: 480, releaseReach: 260 })).toThrow(/E20 /);
-		expect(() => pool(specs(['a']), { armReach: 260, releaseReach: Number.NaN })).toThrow(/E20 /);
+		expect(() => pool(specs(['a']), { armReach: 100, releaseReach: 100 })).toThrow(/E20 100 100\b/);
+		expect(() => pool(specs(['a']), { armReach: 480, releaseReach: 260 })).toThrow(/E20\b/);
+		expect(() => pool(specs(['a']), { armReach: 260, releaseReach: Number.NaN })).toThrow(/E20\b/);
 		expect(() => pool(specs(['a']))).not.toThrow();
 	});
 
@@ -137,13 +137,13 @@ describe('ReelPool', () => {
 		// never be cleared.
 		expect(() =>
 			pool(specs(['a']), { armReach: 100, releaseReach: 300, evictMargin: 200 })
-		).toThrow(/E21 200 200 /);
+		).toThrow(/E21 200 200\b/);
 		expect(() =>
 			pool(specs(['a']), { armReach: 100, releaseReach: 300, evictMargin: 500 })
-		).toThrow(/E21 /);
+		).toThrow(/E21\b/);
 		expect(() =>
 			pool(specs(['a']), { armReach: 100, releaseReach: 300, evictMargin: Number.NaN })
-		).toThrow(/E21 /);
+		).toThrow(/E21\b/);
 		// Right up to the span is fine, and so is no margin at all.
 		expect(() =>
 			pool(specs(['a']), { armReach: 100, releaseReach: 300, evictMargin: 199 })

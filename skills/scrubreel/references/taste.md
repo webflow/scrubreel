@@ -20,7 +20,7 @@ A reel's run is its section: a screen for the stage, and the rest to scrub. How 
 ## Smoothing
 
 3. **Leave `smooth` unset.** Unset, the picture takes 0.35 s to catch up with the scroll, and catches up at once for a reader who asked for reduced motion; a value you pass holds for that reader too. The docs sites pass one only when the reader has chosen one in the header's settings, and none while the reader asks for reduced motion. Where something else already eases the scroll, turn smoothing off instead ([`tuning.md`](tuning.md)).
-4. **Ease only while the reel is on screen.** A driver of your own, built on `smoothProgress` from `scrubreel/scroll`, calls `to()` while the reel's run is on screen, and `set()` while it's off and on a first paint or a re-measure. A reel scrolled past then lands where the scroll left it in one request, and asks for no animation frames to get there.
+4. **Ease only while the reel is on screen.** A driver of your own, built on `smoothProgress` from `@webflow/scrubreel/scroll`, calls `to()` while the reel's run is on screen, and `set()` while it's off and on a first paint or a re-measure. A reel scrolled past then lands where the scroll left it in one request, and asks for no animation frames to get there.
 
 ## Framing
 
@@ -29,8 +29,8 @@ A reel's run is its section: a screen for the stage, and the rest to scrub. How 
 
 ## Words and pictures
 
-7. **Say what a reel shows before it plays.** On every docs page with a reel, the words about it come first ("The reel below plays as you scroll, forward and back"), then its run. Anything on the page that changes with the picture, such as a caption or a pressed button, changes at markers (`cueRange` from `scrubreel/cues`), as the Markers demo's buttons do. Markers travel in the reel's own header, so they move with a re-cut; a progress written into the page doesn't.
-8. **Name markers for people.** The keyboard slider (`attachKeyboard` from `scrubreel/a11y`) reads out the marker the frame is in with a percentage, such as `dock, 60%`, so a marker's name is what a screen reader hears.
+7. **Say what a reel shows before it plays.** On every docs page with a reel, the words about it come first ("The reel below plays as you scroll, forward and back"), then its run. Anything on the page that changes with the picture, such as a caption or a pressed button, changes at markers (`cueRange` from `@webflow/scrubreel/cues`), as the Markers demo's buttons do. Markers travel in the reel's own header, so they move with a re-cut; a progress written into the page doesn't.
+8. **Name markers for people.** The keyboard slider (`attachKeyboard` from `@webflow/scrubreel/a11y`) reads out the marker the frame is in with a percentage, such as `dock, 60%`, so a marker's name is what a screen reader hears.
 9. **Describe the reel in words.** Give the reel's frame `role="img"` and an `aria-label` that tells the film from start to finish, and leave the poster's `alt` empty, since the frame speaks for both. Every reel on the docs sites' pages has that. A reader who can't see the picture gets what the scroll would have shown, not only its first frame.
 
 ## Several reels
@@ -44,7 +44,7 @@ A reel's run is its section: a screen for the stage, and the rest to scrub. How 
 
 ## Reduced motion
 
-13. **Under reduced motion, a reel still follows the scroll, raw.** It moves only as far and as fast as the reader's own hand, so the docs sites keep their reels when they drop their page transitions and entrances, and leave `smooth` unset so the easing goes too (rule 3). A reel still downloading holds its frame rather than playing ahead as bytes land, so nothing else moves it either. Whether a page holds still on its poster instead is the page's call: `prefersReducedMotion()` from `scrubreel/a11y` says what the reader asked for.
+13. **Under reduced motion, a reel still follows the scroll, raw.** It moves only as far and as fast as the reader's own hand, so the docs sites keep their reels when they drop their page transitions and entrances, and leave `smooth` unset so the easing goes too (rule 3). A reel still downloading holds its frame rather than playing ahead as bytes land, so nothing else moves it either. Whether a page holds still on its poster instead is the page's call: `prefersReducedMotion()` from `@webflow/scrubreel/a11y` says what the reader asked for.
 
 ## Where these come from
 

@@ -11,13 +11,13 @@ metadata:
 
 scrubreel shows a video by scroll position: a `.reel` file of encoded frames, decoded with WebCodecs in a worker, one frame per request. Three things have to line up: the files (cut by its encoder), the page (a box and one constructor), and the host (which has to answer Range requests properly). Most problems are a mismatch between two of them, and most are quiet: the reel still works, only slowly, or only its poster shows, and the reason is one line in the console or nowhere.
 
-Links below are relative to this file. A path that starts with `node_modules/` is from the project root: with the package installed, this folder is `node_modules/scrubreel/skills/scrubreel/`, and the reference material is `node_modules/scrubreel/README.md` and `node_modules/scrubreel/docs/` (`encoder.md`, `hosting.md`, `handoff.md`).
+Links below are relative to this file. A path that starts with `node_modules/` is from the project root: with the package installed, this folder is `node_modules/@webflow/scrubreel/skills/scrubreel/`, and the reference material is `node_modules/@webflow/scrubreel/README.md` and `node_modules/@webflow/scrubreel/docs/` (`encoder.md`, `hosting.md`, `handoff.md`).
 
 ## First
 
 1. **Check the fit.** A reel is scrubbed, not played: a 0..1 progress picks the frame, usually from scroll. For video that plays by itself, use `<video>`. It needs WebCodecs (Chrome 94+, Safari 16.4+, Firefox 130+, not Firefox on Android). Anywhere else the poster stands in, which is the designed fallback and not an error.
 2. **Check the tools.** Encoding needs Node 22.12+ and `ffmpeg` and `ffprobe` on PATH, with `libx264`; `libx265` and `libsvtav1` add those rungs, and a missing one is skipped with a warning. It also needs the `mp4box` package: install it as a dev dependency next to scrubreel (`pnpm add -D mp4box`, or the project's package manager's equivalent). If ffmpeg is missing, say so. Don't substitute another pipeline: the encoder's settings are what make frame-accurate seeking cheap.
-3. **Read the types** for exact signatures: `node_modules/scrubreel/dist/index.d.ts` and the files it imports (the main classes are declared in the chunks beside it), and the entry you use (`scroll.d.ts`, `react.d.ts`, and so on).
+3. **Read the types** for exact signatures: `node_modules/@webflow/scrubreel/dist/index.d.ts` and the files it imports (the main classes are declared in the chunks beside it), and the entry you use (`scroll.d.ts`, `react.d.ts`, and so on).
 
 ## The workflow
 
@@ -28,7 +28,7 @@ Links below are relative to this file. A path that starts with `node_modules/` i
    npx scrubreel inspect public/reels/hero-1280-h264.reel
    ```
 
-   `--marker name=frame` names a stop, `--alpha` takes a source with transparency. `npx scrubreel --help` lists every flag, and `node_modules/scrubreel/docs/encoder.md` says what they trade.
+   `--marker name=frame` names a stop, `--alpha` takes a source with transparency. `npx scrubreel --help` lists every flag, and `node_modules/@webflow/scrubreel/docs/encoder.md` says what they trade.
 
    - **A stage that fills the screen** (`object-fit: cover`, as in step 2) needs a portrait rung: add `--portrait`, about 3:4 at the master's full height (`--portrait 760x1012` for the 1012 px tall top rung of a 16:9 master). Without it a phone held upright gets the middle of a landscape rung, scaled up about 3× on its screen. Where to keep the subject so the crop doesn't cut it: [`references/taste.md`](references/taste.md), rule 5.
    - **Read the sizes it prints.** A codec larger than H.264 at every width is never picked (a browser that decodes it decodes H.264 too, and takes the smaller file), and the encoder warns about it. Encode again without it, as the warning says (`--codecs h264,av1`), so it isn't deployed for nothing.
@@ -86,8 +86,8 @@ Links below are relative to this file. A path that starts with `node_modules/` i
 3. **Construct once.** It returns at once and does the rest behind you: picks the rung for this device, opens it, puts a canvas in the box, sets and later hides the poster.
 
    ```js
-   import { Scrubreel } from 'scrubreel';
-   import { bindScroll } from 'scrubreel/scroll';
+   import { Scrubreel } from '@webflow/scrubreel';
+   import { bindScroll } from '@webflow/scrubreel/scroll';
 
    const reels = new Scrubreel({
    	wrapper: '#hero .stage',
@@ -105,10 +105,10 @@ Links below are relative to this file. A path that starts with `node_modules/` i
    ```js
    // vite.config.js
    import { defineConfig } from 'vite';
-   import { scrubreelHandoffPlugin, scrubreelRangePlugin } from 'scrubreel/vite';
+   import { scrubreelHandoffPlugin, scrubreelRangePlugin } from '@webflow/scrubreel/vite';
 
    export default defineConfig({
-   	optimizeDeps: { exclude: ['scrubreel'] },
+   	optimizeDeps: { exclude: ['@webflow/scrubreel'] },
    	plugins: [
    		scrubreelRangePlugin(),
    		scrubreelHandoffPlugin({ manifest: '/reels/manifest.json', reel: 'hero' })
@@ -130,7 +130,7 @@ Links below are relative to this file. A path that starts with `node_modules/` i
    </div>
    ```
 
-   The library takes the `<img>` inside as the poster and hides it on the first frame, and step 2's CSS reaches it there. Other bundlers, and what the handoff skips (reduced motion, save-data): `node_modules/scrubreel/docs/handoff.md`.
+   The library takes the `<img>` inside as the poster and hides it on the first frame, and step 2's CSS reaches it there. Other bundlers, and what the handoff skips (reduced motion, save-data): `node_modules/@webflow/scrubreel/docs/handoff.md`.
 
    Several reels are one call too: `reels: [{ id: 'hero', wrapper: '#hero .stage' }, { id: 'solar', wrapper: '#solar .stage' }]`, then `reels.target('solar')`. Two decoders are held at a time and the rest come and go as the visitor nears them; that needs nothing from the page.
 
@@ -139,9 +139,9 @@ Links below are relative to this file. A path that starts with `node_modules/` i
    - GSAP: `ScrollTrigger.create({ trigger, start, end, ...scrollTriggerVars(reels.target(id)) })`. The reel is eased by `smooth`, not by the trigger's `scrub`, which only retimes an animation attached to the trigger.
    - React, Vue, Svelte, `<scrub-reel>`: pass the page's `reels` and a `progress`, and size the canvas (or the element) with CSS.
 
-5. **Set up the worker for the bundler** (README, "The worker and your bundler"). Vite 7 and earlier need `optimizeDeps: { exclude: ['scrubreel'] }` in dev; it does no harm on Vite 8. webpack and Next need `configure({ worker })`, and `configure()` goes before `new Scrubreel`.
+5. **Set up the worker for the bundler** (README, "The worker and your bundler"). Vite 7 and earlier need `optimizeDeps: { exclude: ['@webflow/scrubreel'] }` in dev; it does no harm on Vite 8. webpack and Next need `configure({ worker })`, and `configure()` goes before `new Scrubreel`.
 
-6. **Serve it properly.** A reel's header is at the end of the file, so it is asked for with `Range: bytes=-65536`, and the host has to answer with those last bytes as a real `206`, uncompressed. Vite's own static server answers with the start of the file instead: in `vite dev` and `vite preview`, add `scrubreelRangePlugin()` from `scrubreel/vite`. The plugin doesn't reach production: for the host the site is deployed to, `node_modules/scrubreel/docs/hosting.md`.
+6. **Serve it properly.** A reel's header is at the end of the file, so it is asked for with `Range: bytes=-65536`, and the host has to answer with those last bytes as a real `206`, uncompressed. Vite's own static server answers with the start of the file instead: in `vite dev` and `vite preview`, add `scrubreelRangePlugin()` from `@webflow/scrubreel/vite`. The plugin doesn't reach production: for the host the site is deployed to, `node_modules/@webflow/scrubreel/docs/hosting.md`.
 
 7. **Verify** (below), then finish as [When you're done](#when-youre-done) says.
 
@@ -149,7 +149,7 @@ Links below are relative to this file. A path that starts with `node_modules/` i
 
 Read the console first: the library warns as `[scrubreel] …` unless `logger: null` silenced it.
 
-- **The reel downloads whole before it plays.** The host isn't answering `Range: bytes=-65536` with the end of the file, or it compresses the file, or (on another origin) its CORS policy doesn't allow `range` and expose `content-range`. The console says which: `[scrubreel] W3 <url> <reason>`, once per host, and `node_modules/scrubreel/docs/messages.md` explains every code. A reel the browser has already stored plays from the store without asking the host, so look in a fresh profile, and run `npx scrubreel check <url of a .reel>`, which asks the server directly. If the dev server passes, the fault is where the site is deployed: find what serves it in production (a `start` script, the project's own server file, or the host's config: `_headers`, `netlify.toml`, `vercel.json`, an nginx file), and check there. A server in the project is the project's to fix: Range answered as `206` with the asked-for bytes, for `bytes=-N` and `bytes=a-b`, and `.reel` sent uncompressed as `application/octet-stream`.
+- **The reel downloads whole before it plays.** The host isn't answering `Range: bytes=-65536` with the end of the file, or it compresses the file, or (on another origin) its CORS policy doesn't allow `range` and expose `content-range`. The console says which: `[scrubreel] W3 <url> <reason>`, once per host, and `node_modules/@webflow/scrubreel/docs/messages.md` explains every code. A reel the browser has already stored plays from the store without asking the host, so look in a fresh profile, and run `npx scrubreel check <url of a .reel>`, which asks the server directly. If the dev server passes, the fault is where the site is deployed: find what serves it in production (a `start` script, the project's own server file, or the host's config: `_headers`, `netlify.toml`, `vercel.json`, an nginx file), and check there. A server in the project is the project's to fix: Range answered as `206` with the asked-for bytes, for `bytes=-N` and `bytes=a-b`, and `.reel` sent uncompressed as `application/octet-stream`.
 - **The network panel shows the reel's GET as `ERR_ABORTED`.** The library cancels the body once it has what it needs: not a failure, and nothing to fix.
 - **Only the poster shows.** Either this browser can decode no rung (not an error), or the reel never opened: a wrong manifest path or reel id is logged as an error and rejects `reels.ready`, and a reel URL that 404s is logged as `reel unavailable`. On a dev server a wrong manifest path answers with the index page, so the error is a JSON `SyntaxError`.
 - **The reel plays under its poster.** The poster is hidden with the `hidden` attribute. The stage's CSS in step 2 keeps that working and stacks the two.
@@ -175,7 +175,7 @@ Read the console first: the library warns as `[scrubreel] …` unless `logger: n
 
 3. In the page, `await reels.ready`, which rejects if the manifest or the id is wrong. Then `reels.picked()` names a rung, and once the first frame has shown, `reels.reel()?.mode` is `'worker'` (`decodeMode()` from `scrubreel` says the same from the page's own code). `'main'` means the worker didn't load and decoding fell back to the main thread: see the bundler table in the README. To reach `reels` from a browser you drive, expose it in development only, so the built site doesn't carry it: `if (import.meta.env.DEV) window.reels = reels;` with Vite, `process.env.NODE_ENV !== 'production'` with webpack.
 4. Scroll to the end and back. The first and last frames show, the poster is gone after the first frame and nothing covers the canvas, and the console has no `[scrubreel]` warnings.
-5. With `prefers-reduced-motion: reduce` and no `smooth` set, the reel follows the scroll without easing. If the page should hold still instead, that is the page's call: `prefersReducedMotion()` from `scrubreel/a11y`.
+5. With `prefers-reduced-motion: reduce` and no `smooth` set, the reel follows the scroll without easing. If the page should hold still instead, that is the page's call: `prefersReducedMotion()` from `@webflow/scrubreel/a11y`.
 6. At a phone's size (375×667, touch, held upright), `reels.picked()` names the portrait rung, and the picture isn't a blurred middle of the landscape one.
 7. Build and preview the site (`vite build`, then `vite preview`) and check it there too: the reel draws, the console is clean, and nothing you exposed for testing is in the built files.
 
@@ -184,20 +184,20 @@ Read the console first: the library warns as `[scrubreel] …` unless `logger: n
 1. Stop every dev or preview server you started, and delete any build output or temporary file you made.
 2. Write the report for someone who may not know the library. Lead with anything a visitor will see change besides the reel: a header that now has a fixed height, a section that moved, a new dependency, a changed build setting. Then what you checked, and what you couldn't. Name the browser you checked in, and claim no more: "headless Chrome" if that is what it was, not "a real browser", and a phone's viewport in it, not "a phone". Keep the whole report under about 450 words; put detail in a table only if they asked for it.
 3. Say what the live site needs, which nothing on this machine can check:
-   - The command to check the production host once it's deployed, with a real file name from the manifest: `npx scrubreel check https://<host>/reels/hero-1280-h264.reel`. If you know the host, the line of `node_modules/scrubreel/docs/hosting.md` that covers it.
+   - The command to check the production host once it's deployed, with a real file name from the manifest: `npx scrubreel check https://<host>/reels/hero-1280-h264.reel`. If you know the host, the line of `node_modules/@webflow/scrubreel/docs/hosting.md` that covers it.
    - The total size to deploy (`du -sh public/reels`), and any rung no browser will pick.
    - That a re-encode goes in a new folder (`reels-v2`), never over files a live page may be reading: browsers and CDNs keep the old bytes under the same URL.
 4. The first time you use a term, say what it is in a clause: the suffix range (the request for the last 64 KB of the file, where its index is), the worker (decoding off the page's main thread, so scrolling stays smooth), a rung (one of the encoded sizes), the poster (the still image shown until the first frame).
 
 ## What to read when
 
-| When                                                                  | Read                                                                                   |
-| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| How the docs sites pace, frame and describe a reel, and why           | [`references/taste.md`](references/taste.md)                                           |
-| Choosing a section length, smoothing, GOP, rungs or posters           | [`references/tuning.md`](references/tuning.md)                                         |
-| Every encoder flag                                                    | `npx scrubreel --help`                                                                 |
-| What the flags trade, the manifest, the container                     | `node_modules/scrubreel/docs/encoder.md`                                               |
-| A host, a CDN, CORS, caching, CSP                                     | `node_modules/scrubreel/docs/hosting.md`                                               |
-| Starting the download before the bundle loads                         | `node_modules/scrubreel/docs/handoff.md`                                               |
-| Markers and cues, alpha, the keyboard, three.js, the handle's members | `node_modules/scrubreel/README.md`                                                     |
-| Tests that need a reel without a browser                              | `scrubreel/testing` (`fakeReel`, `installFakeWebCodecs`), in the README's entry points |
+| When                                                                  | Read                                                                                            |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| How the docs sites pace, frame and describe a reel, and why           | [`references/taste.md`](references/taste.md)                                                    |
+| Choosing a section length, smoothing, GOP, rungs or posters           | [`references/tuning.md`](references/tuning.md)                                                  |
+| Every encoder flag                                                    | `npx scrubreel --help`                                                                          |
+| What the flags trade, the manifest, the container                     | `node_modules/@webflow/scrubreel/docs/encoder.md`                                               |
+| A host, a CDN, CORS, caching, CSP                                     | `node_modules/@webflow/scrubreel/docs/hosting.md`                                               |
+| Starting the download before the bundle loads                         | `node_modules/@webflow/scrubreel/docs/handoff.md`                                               |
+| Markers and cues, alpha, the keyboard, three.js, the handle's members | `node_modules/@webflow/scrubreel/README.md`                                                     |
+| Tests that need a reel without a browser                              | `@webflow/scrubreel/testing` (`fakeReel`, `installFakeWebCodecs`), in the README's entry points |

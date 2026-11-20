@@ -31,7 +31,7 @@ in the repository, catalogs the differences.
 
 Everything an AI coding agent needs to use scrubreel well ships in the package:
 
-- **The guide**, `node_modules/scrubreel/skills/scrubreel/`: the encode, page,
+- **The guide**, `node_modules/@webflow/scrubreel/skills/scrubreel/`: the encode, page,
   host workflow in order, the failures that are silent and how to tell them
   apart, what to verify, how the docs sites pace and frame a reel
   (`references/taste.md`), and the few settings that trade one thing for
@@ -46,14 +46,14 @@ Everything an AI coding agent needs to use scrubreel well ships in the package:
 
 A prompt to start from:
 
-> Add scrubreel to this project: encode ./master.mp4 into public/reels and scrub it with the scroll in a sticky hero section. If scrubreel isn't installed, install it from its release tag: `npm install scrubreel@github:webflow/scrubreel#v0.1.1`, or the same with the project's package manager. Then read node_modules/scrubreel/skills/scrubreel/SKILL.md and follow it. Before you call it done, run its verify steps, in a real browser where they need one, and tell me what you checked, what `scrubreel inspect` says about the file, and what I have to do before it goes live.
+> Add scrubreel to this project: encode ./master.mp4 into public/reels and scrub it with the scroll in a sticky hero section. If scrubreel isn't installed, install it: `npm install @webflow/scrubreel`, or the same with the project's package manager. Then read node_modules/@webflow/scrubreel/skills/scrubreel/SKILL.md and follow it. Before you call it done, run its verify steps, in a real browser where they need one, and tell me what you checked, what `scrubreel inspect` says about the file, and what I have to do before it goes live.
 
 There is one more in [`skills/scrubreel/assets/prompts.json`](skills/scrubreel/assets/prompts.json),
 for a reel that downloads whole before it plays.
 
 To have your agent read the guide whenever it touches a reel, add this to the
 project's `AGENTS.md` or `CLAUDE.md`. It ships as
-`node_modules/scrubreel/skills/scrubreel/assets/agents-snippet.md`, and its
+`node_modules/@webflow/scrubreel/skills/scrubreel/assets/agents-snippet.md`, and its
 markers let a later version of it replace this one:
 
 ```md
@@ -62,7 +62,7 @@ markers let a later version of it replace this one:
 ## Scroll-scrubbed video
 
 This site uses scrubreel. Before adding or changing a reel, read
-`node_modules/scrubreel/skills/scrubreel/SKILL.md` and follow it: cut
+`node_modules/@webflow/scrubreel/skills/scrubreel/SKILL.md` and follow it: cut
 reels with its encoder, take how far a reel scrolls, its smoothing and
 its framing from its house rules (`references/taste.md`), and check the
 host with `npx scrubreel check` before calling the work done.
@@ -72,7 +72,7 @@ host with `npx scrubreel check` before calling the work done.
 ## Install
 
 ```bash
-pnpm add scrubreel@github:webflow/scrubreel#v0.1.1
+pnpm add @webflow/scrubreel
 ```
 
 Needs `moduleResolution: bundler | node16 | nodenext`. Browser side: any
@@ -96,8 +96,8 @@ Then, on the page:
 ```
 
 ```js
-import { Scrubreel } from 'scrubreel';
-import { bindScroll } from 'scrubreel/scroll';
+import { Scrubreel } from '@webflow/scrubreel';
+import { bindScroll } from '@webflow/scrubreel/scroll';
 
 const reels = new Scrubreel({
 	wrapper: '#hero',
@@ -182,7 +182,7 @@ With GSAP ScrollTrigger, spread the reel's callbacks into the trigger and keep
 `scrub: true`:
 
 ```js
-import { scrollTriggerVars } from 'scrubreel/scroll';
+import { scrollTriggerVars } from '@webflow/scrubreel/scroll';
 
 ScrollTrigger.create({
 	trigger: section,
@@ -288,7 +288,7 @@ events, and `prime`. Hand it the reels yourself if you would rather own the
 lifecycle:
 
 ```js
-import { ReelPool } from 'scrubreel';
+import { ReelPool } from '@webflow/scrubreel';
 
 const pool = new ReelPool(reels); // [{ id, url }], from pickReel
 const hero = pool.attach('hero', sink.onFrame); // stands in for a reel: bindScroll(hero, section)
@@ -317,7 +317,7 @@ scrubreel encode hero=master.mp4 --out public/reels --marker open=120-160 --mark
 ```
 
 ```js
-import { cue, cueRange, frameOf } from 'scrubreel/cues';
+import { cue, cueRange, frameOf } from '@webflow/scrubreel/cues';
 
 reel.header?.markers; // [{ name: 'open', start: 120, end: 160 }, { name: 'dock', start: 240 }]
 reel.setFrame(frameOf(reel, 'dock'));
@@ -359,7 +359,7 @@ each, with `configure({ keepTails: 64 })`.
 
 ## Accessibility
 
-`import { attachKeyboard } from 'scrubreel/a11y'`. `attachKeyboard(reel, element)`
+`import { attachKeyboard } from '@webflow/scrubreel/a11y'`. `attachKeyboard(reel, element)`
 makes any element a keyboard-scrubbable slider: arrows step frames, Page
 Up/Down jump a tenth, Home/End the ends, Shift+arrows the marker starts, with
 `role="slider"` and the `aria-value*` attributes kept current.
@@ -368,15 +368,15 @@ preference, for a page that should hold still or show a poster instead.
 
 ## Adapters
 
-|                      |                                                                                                                                   |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Native scroll, Lenis | `bindScroll(reel, section)`, or `reel.setProgress(sectionProgress(section))` from your own event                                  |
-| GSAP ScrollTrigger   | `ScrollTrigger.create({ trigger, start, end, scrub: true, ...scrollTriggerVars(reel) })`                                          |
-| Web component        | `import { defineScrubReel } from 'scrubreel/element'` → `<scrub-reel manifest="/reels/manifest.json" reel="hero" progress="0.3">` |
-| React                | `import { ScrubReel } from 'scrubreel/react'` → `<ScrubReel reels={reels} progress={progress} />`                                 |
-| Vue                  | `import { ScrubReel } from 'scrubreel/vue'` → `<ScrubReel :reels="reels" :progress="progress" />`                                 |
-| Svelte               | `import { scrubReel } from 'scrubreel/svelte'` → `<canvas use:scrubReel={{ reels, progress }}>`                                   |
-| three.js             | `openReel(url, { onFrame: (frame) => texture.setFrame(frame) })` on a `VideoFrameTexture`; see below                              |
+|                      |                                                                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Native scroll, Lenis | `bindScroll(reel, section)`, or `reel.setProgress(sectionProgress(section))` from your own event                                           |
+| GSAP ScrollTrigger   | `ScrollTrigger.create({ trigger, start, end, scrub: true, ...scrollTriggerVars(reel) })`                                                   |
+| Web component        | `import { defineScrubReel } from '@webflow/scrubreel/element'` → `<scrub-reel manifest="/reels/manifest.json" reel="hero" progress="0.3">` |
+| React                | `import { ScrubReel } from '@webflow/scrubreel/react'` → `<ScrubReel reels={reels} progress={progress} />`                                 |
+| Vue                  | `import { ScrubReel } from '@webflow/scrubreel/vue'` → `<ScrubReel :reels="reels" :progress="progress" />`                                 |
+| Svelte               | `import { scrubReel } from '@webflow/scrubreel/svelte'` → `<canvas use:scrubReel={{ reels, progress }}>`                                   |
+| three.js             | `openReel(url, { onFrame: (frame) => texture.setFrame(frame) })` on a `VideoFrameTexture`; see below                                       |
 
 `<scrub-reel>` and the wrappers own the canvas and the sink; give each one the
 page's `reels` and it owns nothing else, or a `url` and it opens for itself.
@@ -385,7 +385,7 @@ The element also picks for itself, from a `manifest` attribute. Each takes
 
 ## The parse-time handoff
 
-`scrubreel/handoff` is an inlineable script of under 4 KB that picks the rung exactly
+`@webflow/scrubreel/handoff` is an inlineable script of under 4 KB that picks the rung exactly
 as `pickReel` would and starts the first reel's download before your bundle
 is requested; `openReel` adopts it by URL. With Vite,
 `scrubreelHandoffPlugin({ manifest, reel })` inlines it into every HTML entry.
@@ -396,13 +396,13 @@ is requested; `openReel` adopts it by URL. With Vite,
 By default the library spawns `new Worker(new URL('./worker.js', import.meta.url))`
 next to its own bundle; `dist/worker.js` is a single self-contained file.
 
-| Setup                                       | Needs                                                                                                             |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Plain `<script type="module">`, import maps | nothing                                                                                                           |
-| Vite dev                                    | `optimizeDeps: { exclude: ['scrubreel'] }` (pre-bundling relocates the library and the relative URL breaks)       |
-| Vite build                                  | nothing, or `import W from 'scrubreel/worker?worker'; configure({ worker: () => new W() })` which also covers dev |
-| webpack 5 / Next                            | `configure({ worker: () => new Worker(new URL('scrubreel/worker', import.meta.url), { type: 'module' }) })`       |
-| JS served from a CDN                        | workers must be same-origin: a same-origin copy of `worker.js`, or a blob trampoline (`worker-src blob:`)         |
+| Setup                                       | Needs                                                                                                                      |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Plain `<script type="module">`, import maps | nothing                                                                                                                    |
+| Vite dev                                    | `optimizeDeps: { exclude: ['@webflow/scrubreel'] }` (pre-bundling relocates the library and the relative URL breaks)       |
+| Vite build                                  | nothing, or `import W from '@webflow/scrubreel/worker?worker'; configure({ worker: () => new W() })` which also covers dev |
+| webpack 5 / Next                            | `configure({ worker: () => new Worker(new URL('@webflow/scrubreel/worker', import.meta.url), { type: 'module' }) })`       |
+| JS served from a CDN                        | workers must be same-origin: a same-origin copy of `worker.js`, or a blob trampoline (`worker-src blob:`)                  |
 
 `configure()` runs first: before `new Scrubreel`, a `ReelPool` or the first
 `openReel`. A worker that fails to load falls back to main-thread decode
@@ -434,29 +434,29 @@ within one event-loop turn, with a warning. CSP needs `worker-src 'self'`.
 Real `206` on suffix ranges (test with a **GET**), no compression,
 `application/octet-stream`, CORS with `range` allowed and `content-range`
 exposed, immutable caching by `?v=` hash. `scrubreel check <url>` verifies how
-a host answers Range; `scrubreel/vite` fixes local serving. A reel on a host
+a host answers Range; `@webflow/scrubreel/vite` fixes local serving. A reel on a host
 that gets it wrong still plays, after downloading whole, and the console says
 why (`W3` and a reason code, in `docs/messages.md`). Details in `docs/hosting.md`.
 
 ## Entry points
 
-|                                      |                                                                                                           |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| `scrubreel`                          | `Scrubreel`, and the pieces under it: `pickReel`, `openReel`, `createCanvasSink`, `ReelPool`, the session |
-| `scrubreel/scroll`                   | `bindScroll`, `sectionProgress`, `smoothProgress`, `scrollTriggerVars`                                    |
-| `scrubreel/a11y`                     | `attachKeyboard`, `prefersReducedMotion`, `onReducedMotionChange`                                         |
-| `scrubreel/cues`                     | `cue`, `cueRange`, and the marker lookups `frameOf`, `markerAt`, `marker`                                 |
-| `scrubreel/element`                  | `<scrub-reel>`                                                                                            |
-| `scrubreel/react`, `/vue`, `/svelte` | the wrappers                                                                                              |
-| `scrubreel/webgl`                    | `createWebGLSink`, the WebGL sink on its own, for a page that wants it for every reel                     |
-| `scrubreel/worker`                   | the decode worker script (for `?worker` imports and explicit URLs)                                        |
-| `scrubreel/handoff`                  | the inlineable parse-time handoff script, which sets `scrubreelHandoff.start(options)`                    |
-| `scrubreel/format`                   | container helpers: `parseHeader`, `assembleReel`, `maxDecodableFrame`, types                              |
-| `scrubreel/plan`                     | the pool's pure planner, `planReels`, `planKey`, `arrivalTimes`                                           |
-| `scrubreel/testing`                  | `fakeReel`, `rangeServer`, `controlledBody`, `FakeVideoDecoder`, `installFakeWebCodecs`, `mountReel`      |
-| `scrubreel/vite`                     | `scrubreelRangePlugin()`, `scrubreelHandoffPlugin()`                                                      |
-| `scrubreel/encoder`                  | `muxReel`, `encodeLadder`, `buildManifest`, `inspectReel`, `checkRange`                                   |
-| `scrubreel` (bin)                    | `encode`, `manifest`, `mux`, `inspect`, `check`. See `docs/encoder.md`                                    |
+|                                               |                                                                                                           |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `scrubreel`                                   | `Scrubreel`, and the pieces under it: `pickReel`, `openReel`, `createCanvasSink`, `ReelPool`, the session |
+| `@webflow/scrubreel/scroll`                   | `bindScroll`, `sectionProgress`, `smoothProgress`, `scrollTriggerVars`                                    |
+| `@webflow/scrubreel/a11y`                     | `attachKeyboard`, `prefersReducedMotion`, `onReducedMotionChange`                                         |
+| `@webflow/scrubreel/cues`                     | `cue`, `cueRange`, and the marker lookups `frameOf`, `markerAt`, `marker`                                 |
+| `@webflow/scrubreel/element`                  | `<scrub-reel>`                                                                                            |
+| `@webflow/scrubreel/react`, `/vue`, `/svelte` | the wrappers                                                                                              |
+| `@webflow/scrubreel/webgl`                    | `createWebGLSink`, the WebGL sink on its own, for a page that wants it for every reel                     |
+| `@webflow/scrubreel/worker`                   | the decode worker script (for `?worker` imports and explicit URLs)                                        |
+| `@webflow/scrubreel/handoff`                  | the inlineable parse-time handoff script, which sets `scrubreelHandoff.start(options)`                    |
+| `@webflow/scrubreel/format`                   | container helpers: `parseHeader`, `assembleReel`, `maxDecodableFrame`, types                              |
+| `@webflow/scrubreel/plan`                     | the pool's pure planner, `planReels`, `planKey`, `arrivalTimes`                                           |
+| `@webflow/scrubreel/testing`                  | `fakeReel`, `rangeServer`, `controlledBody`, `FakeVideoDecoder`, `installFakeWebCodecs`, `mountReel`      |
+| `@webflow/scrubreel/vite`                     | `scrubreelRangePlugin()`, `scrubreelHandoffPlugin()`                                                      |
+| `@webflow/scrubreel/encoder`                  | `muxReel`, `encodeLadder`, `buildManifest`, `inspectReel`, `checkRange`                                   |
+| `scrubreel` (bin)                             | `encode`, `manifest`, `mux`, `inspect`, `check`. See `docs/encoder.md`                                    |
 
 ## WebGL and three.js
 
@@ -484,3 +484,5 @@ stays dist-free.
 ## License
 
 [MIT](LICENSE) © [Webflow, Inc](https://webflow.com/). Written by [Josh Kirk](https://x.com/joshgkirk). Portions derived from activeframe, © [Active Theory](https://activetheory.net/): see `NOTICE`.
+
+The MIT license covers the code in this repository. It does not grant any rights to the Webflow name, the Webflow logo, or Webflow's fonts, which are trademarks or proprietary assets of Webflow, Inc.

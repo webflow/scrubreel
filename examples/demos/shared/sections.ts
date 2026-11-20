@@ -4,7 +4,7 @@
  * that follows whatever the host draws. Hosts differ in who owns the canvas and
  * where progress comes from, not in this.
  */
-import { pickReel, Scrubreel, type PickedReel } from 'scrubreel';
+import { pickReel, Scrubreel, type PickedReel } from '@webflow/scrubreel';
 import { MANIFEST, reelSection, sectionId, wrapperId } from './reels';
 import type { Drive, Driven, MountRequest, Mounted, Picture, Section } from './types';
 

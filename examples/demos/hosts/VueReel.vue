@@ -1,6 +1,6 @@
 <script setup>
-import { sectionProgress, smoothProgress } from 'scrubreel/scroll';
-import { ScrubReel } from 'scrubreel/vue';
+import { sectionProgress, smoothProgress } from '@webflow/scrubreel/scroll';
+import { ScrubReel } from '@webflow/scrubreel/vue';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 
 const props = defineProps({ id: String, reels: Object, section: Object });

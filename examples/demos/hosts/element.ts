@@ -1,5 +1,5 @@
-import { defineScrubReel, type ScrubReelElement } from 'scrubreel/element';
-import { bindScroll } from 'scrubreel/scroll';
+import { defineScrubReel, type ScrubReelElement } from '@webflow/scrubreel/element';
+import { bindScroll } from '@webflow/scrubreel/scroll';
 import { mountWith } from '../shared/sections';
 import type { Driven, Host, Picture } from '../shared/types';
 

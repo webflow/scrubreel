@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import type { Reel } from 'scrubreel';
+import type { Reel } from '@webflow/scrubreel';
 import { buildSlots, openReels, removeSlots, sectionOf, track } from '../shared/sections';
 import type { Host, Mounted, Section } from '../shared/types';
 import { Scrubbed } from './ReactReel';

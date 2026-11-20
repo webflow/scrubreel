@@ -346,8 +346,8 @@ describe('arrivalTimes', () => {
 	});
 
 	it('refuses a floor that is not a positive speed', () => {
-		expect(() => arrivalTimes({ floor: 0 })).toThrow(/E11 /);
-		expect(() => arrivalTimes({ floor: -1 })).toThrow(/E11 /);
-		expect(() => arrivalTimes({ floor: Number.NaN })).toThrow(/E11 /);
+		expect(() => arrivalTimes({ floor: 0 })).toThrow(/E11\b/);
+		expect(() => arrivalTimes({ floor: -1 })).toThrow(/E11\b/);
+		expect(() => arrivalTimes({ floor: Number.NaN })).toThrow(/E11\b/);
 	});
 });

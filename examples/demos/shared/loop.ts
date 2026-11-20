@@ -10,11 +10,11 @@
  * lap is however tall its reels make it, so everything here is placed by the
  * loop's progress across the lap rather than by the runway's own pixels.
  */
-import type { RunwayScroll } from 'runway-scroll';
+import type { RunwayScroll } from '@webflow/runway-scroll';
 import { ArrowUpRight } from 'lucide';
-import { mountProbe } from 'runway-scroll/probe';
+import { mountProbe } from '@webflow/runway-scroll/probe';
 import { icon } from './icons';
-import type { ProgressTarget } from 'scrubreel';
+import type { ProgressTarget } from '@webflow/scrubreel';
 import { buildSlots, openReels, pictureOf, removeSlots, sectionOf, track } from './sections';
 import type { Loop, MountRequest, Mounted } from './types';
 

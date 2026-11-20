@@ -10,7 +10,7 @@
  * cut out of it and answered as the 206 it should have been. Every other
  * request never reaches this file; see `run_worker_first` in wrangler.jsonc.
  *
- * It also paces the bytes the way `scrubreel/vite` does for `vite dev`, from
+ * It also paces the bytes the way `@webflow/scrubreel/vite` does for `vite dev`, from
  * the same `?throttle=` parameter and `x-scrubreel-throttle` header, in kB/s,
  * so the network picker and the persistent cache's slow first visit mean on
  * the deployed site what they mean on a laptop.

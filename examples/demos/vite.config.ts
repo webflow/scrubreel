@@ -1,6 +1,6 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import vue from '@vitejs/plugin-vue';
-import { scrubreelHandoffPlugin, scrubreelRangePlugin } from 'scrubreel/vite';
+import { scrubreelHandoffPlugin, scrubreelRangePlugin } from '@webflow/scrubreel/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
@@ -20,7 +20,7 @@ export default defineConfig({
 		vue(),
 		svelte()
 	],
-	optimizeDeps: { exclude: ['scrubreel'] },
+	optimizeDeps: { exclude: ['@webflow/scrubreel'] },
 	// Honor PORT so a harness that assigns one is obeyed exactly.
 	server: { port: Number(process.env.PORT) || 5173, strictPort: Boolean(process.env.PORT) }
 });

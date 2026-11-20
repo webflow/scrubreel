@@ -491,7 +491,7 @@ async function renderCode(
 	);
 	if (token !== shows) return;
 	const imports: Array<{ label: string; code: string }> = [];
-	imports.push({ label: '// THE REELS', code: "import { Scrubreel } from 'scrubreel';" });
+	imports.push({ label: '// THE REELS', code: "import { Scrubreel } from '@webflow/scrubreel';" });
 	for (const [file, source] of files) {
 		imports.push({
 			label: DRIVER,

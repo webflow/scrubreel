@@ -1,5 +1,5 @@
-import { Scrubreel } from 'scrubreel';
-import { bindScroll } from 'scrubreel/scroll';
+import { Scrubreel } from '@webflow/scrubreel';
+import { bindScroll } from '@webflow/scrubreel/scroll';
 
 document.querySelector('.footer__year').textContent = String(new Date().getFullYear());
 

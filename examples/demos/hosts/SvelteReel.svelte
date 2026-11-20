@@ -1,6 +1,6 @@
 <script>
-	import { sectionProgress, smoothProgress } from 'scrubreel/scroll';
-	import { scrubReel } from 'scrubreel/svelte';
+	import { sectionProgress, smoothProgress } from '@webflow/scrubreel/scroll';
+	import { scrubReel } from '@webflow/scrubreel/svelte';
 	import { onMount } from 'svelte';
 
 	let { id, reels, section } = $props();

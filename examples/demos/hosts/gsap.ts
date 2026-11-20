@@ -1,6 +1,6 @@
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { scrollTriggerVars } from 'scrubreel/scroll';
+import { scrollTriggerVars } from '@webflow/scrubreel/scroll';
 import { mountWith } from '../shared/sections';
 import type { Driven, Host, Picture } from '../shared/types';
 

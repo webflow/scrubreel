@@ -235,7 +235,7 @@ export class ReelSession {
 		return this.#cache;
 	}
 
-	/** @internal For `scrubreel/testing`: the main-thread cache, built from a module in hand. */
+	/** @internal For `@webflow/scrubreel/testing`: the main-thread cache, built from a module in hand. */
 	mainThreadCache(main: MainThread): SourceCache {
 		mainThread ??= Promise.resolve(main);
 		return this.#cacheFrom(main);

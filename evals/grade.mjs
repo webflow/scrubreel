@@ -584,7 +584,7 @@ async function add() {
 		header = JSON.parse(
 			execFileSync(
 				'node',
-				['node_modules/scrubreel/dist/cli.js', 'inspect', join(reels, files[0]), '--json'],
+				['node_modules/@webflow/scrubreel/dist/cli.js', 'inspect', join(reels, files[0]), '--json'],
 				{ cwd: project, maxBuffer: 64 * 1024 * 1024 }
 			).toString()
 		).header;

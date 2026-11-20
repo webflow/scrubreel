@@ -2,7 +2,7 @@ import type { HandoffStartOptions } from './index.js';
 
 declare global {
 	/**
-	 * Set by `scrubreel/handoff` (`dist/handoff.js`) once a page inlines it: by hand, with a `?raw`
+	 * Set by `@webflow/scrubreel/handoff` (`dist/handoff.js`) once a page inlines it: by hand, with a `?raw`
 	 * import, or through `scrubreelHandoffPlugin`. An inline script then calls
 	 * `scrubreelHandoff.start({ manifest, reel })`. See `docs/handoff.md`.
 	 */

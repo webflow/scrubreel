@@ -14,13 +14,13 @@ The container and the decode strategy derive from Active Theory's activeframe (M
 
 ```bash
 pnpm install
-pnpm build         # tsdown -> dist/ (not committed; a release tag carries it)
+pnpm build         # tsdown -> dist/ (not committed; `pnpm publish` builds it first)
 pnpm check         # tsc, browser and node configs
 pnpm lint          # prettier --check .
 pnpm test          # unit + encoder + vite + docs projects
 pnpm test:browser  # the built package in Playwright Chromium (needs ffmpeg with libsvtav1)
 pnpm check:pkg     # publint + are-the-types-wrong
-node scripts/release.mjs x.y.z   # from a clean main: bump, changelog, verify, tag with dist/
+node scripts/release.mjs x.y.z   # from a clean main: verify, bump, changelog, publish to npm, commit, tag
 ```
 
 Node 22.12 or later, pnpm 11. The encoder tests need `ffmpeg` and `ffprobe` on PATH; a codec whose encoder this ffmpeg lacks is skipped. An SVT-AV1 that refuses frames under 64 px tall (Homebrew's ffmpeg 7.1 ships one) fails `test/encoder/ladder.test.ts` and the browser project's setup, whose test clip is 64×36; CI installs a static ffmpeg 8.1, which accepts it.
@@ -37,14 +37,14 @@ The demos' GSAP host runs GSAP 3, from npm (`examples/demos/package.json`). The 
 | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `index.ts`                                                            | The `scrubreel` entry. Nothing in it touches `window`, `Worker` or `VideoDecoder` at import time.                      |
 | `scrubreel.ts`                                                        | `Scrubreel`: the whole pipeline behind one constructor (pick, pool, sink, poster).                                     |
-| `pool.ts`, `plan.ts`                                                  | `ReelPool`, the decoder budget, and its pure planner (`scrubreel/plan`).                                               |
+| `pool.ts`, `plan.ts`                                                  | `ReelPool`, the decoder budget, and its pure planner (`@webflow/scrubreel/plan`).                                      |
 | `session.ts`, `default-session.ts`                                    | `ReelSession`: the worker, the main-thread fallback, the byte cache; `configure`, `session`, `shutdown`, `decodeMode`. |
 | `main-thread.ts`, `adopt.ts`                                          | Loaded on demand: the main-thread decode path, and handoff adoption. Internal.                                         |
 | `handle.ts`                                                           | The `Reel` a caller holds: `setProgress`, `ready`, `on`.                                                               |
-| `cues.ts`, `markers.ts`                                               | Cues and marker lookups (`scrubreel/cues`).                                                                            |
+| `cues.ts`, `markers.ts`                                               | Cues and marker lookups (`@webflow/scrubreel/cues`).                                                                   |
 | `source.ts`                                                           | The progressive byte source: the header's suffix Range, the streaming body, seeking. Internal.                         |
 | `decoder.ts`                                                          | The WebCodecs decode strategy. Derived from activeframe. Internal.                                                     |
-| `container.ts`, `format.ts`                                           | The `.reel` layout (`scrubreel/format`). Derived from activeframe.                                                     |
+| `container.ts`, `format.ts`                                           | The `.reel` layout (`@webflow/scrubreel/format`). Derived from activeframe.                                            |
 | `worker.ts`, `protocol.ts`                                            | The decode worker and its messages.                                                                                    |
 | `manifest.ts`, `pick.ts`, `support.ts`                                | The ladder's types, the rung picker, the codec probe.                                                                  |
 | `sink.ts`, `webgl.ts`, `fit.ts`                                       | The canvas sink: 2D, or WebGL (loaded on demand) for a stacked alpha reel.                                             |
@@ -53,7 +53,7 @@ The demos' GSAP host runs GSAP 3, from npm (`examples/demos/package.json`). The 
 | `handoff*.ts`                                                         | The inlineable parse-time handoff (`docs/handoff.md`).                                                                 |
 | `persist.ts`                                                          | The Cache API store.                                                                                                   |
 | `vite.ts`                                                             | The Range and handoff plugins. Node only.                                                                              |
-| `testing.ts`, `fake-reel.ts`                                          | The test kit (`scrubreel/testing`).                                                                                    |
+| `testing.ts`, `fake-reel.ts`                                          | The test kit (`@webflow/scrubreel/testing`).                                                                           |
 | `encoder/`                                                            | The ladder encoder and the CLI. Node only; `codecs.ts` and `mux.ts` derive from activeframe.                           |
 
 Elsewhere: `docs/` (`encoder.md`, `hosting.md` and `handoff.md` ship in the package; `upstream.md` and `internals.md` are for maintainers), `skills/scrubreel/` (the guide an integrating agent reads, shipped), `examples/demos` (one app: a host picker crossed with a feature picker), `test/` (browser, encoder, vite and docs projects; unit tests sit beside their sources), `evals/` (the prompt runs: a plain site, a setup script and a browser grader; `evals/README.md`).

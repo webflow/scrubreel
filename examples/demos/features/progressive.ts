@@ -1,5 +1,5 @@
-import { session } from 'scrubreel';
-import { attachKeyboard } from 'scrubreel/a11y';
+import { session } from '@webflow/scrubreel';
+import { attachKeyboard } from '@webflow/scrubreel/a11y';
 import { drawByteMap, readByteMap, type KnownFile } from '../shared/bytemap';
 import { dragScrub, type DragScrub } from '../shared/drag';
 import { fmtBytes, setText } from '../shared/hud';

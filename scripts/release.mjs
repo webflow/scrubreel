@@ -1,14 +1,16 @@
-// Cut a release: bump (package.json, the guide's library-version, and the
-// install tag in the README and the prompts), changelog, verify, then a tag whose commit carries
-// dist/; main stays dist-free. Consumers install the tag as a git dependency.
+// Cut a release: verify, bump (the guide's library-version too), changelog,
+// publish to npm, then commit and tag.
+// npm only publishes with two-factor auth or a granular token that bypasses
+// it; anything after the version goes to `pnpm publish`, so a one-time code is
+// `--otp=123456`. The push is left to you, and printed at the end.
 //
-//   node scripts/release.mjs 0.1.0
+//   node scripts/release.mjs 0.1.1 [--otp=123456]
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const version = process.argv[2];
 if (!/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(version ?? '')) {
-	console.error('usage: node scripts/release.mjs <x.y.z>');
+	console.error('usage: node scripts/release.mjs <x.y.z> [pnpm publish flags]');
 	process.exit(2);
 }
 const sh = (cmd, args, opts = {}) =>
@@ -23,9 +25,16 @@ if (sh('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { capture: true }).trim() !
 	process.exit(1);
 }
 
-// The guide names the version it was written for, and the README the tag to
-// install. test/docs holds both to package.json's version, so they move with
-// it. Both are checked before anything is written.
+// Logged in, before anything is written.
+try {
+	sh('npm', ['whoami'], { capture: true });
+} catch {
+	console.error('not logged in to npm: run `npm login` first');
+	process.exit(1);
+}
+
+// The guide names the version it was written for, and test/docs holds it to
+// package.json's version, so the two move together.
 const SKILL = 'skills/scrubreel/SKILL.md';
 const skill = readFileSync(SKILL, 'utf8');
 const libraryVersion = /^([ \t]*library-version: )(['"]?)[^'"\n]*\2[ \t]*$/m;
@@ -33,30 +42,10 @@ if (!libraryVersion.test(skill)) {
 	console.error(`${SKILL} has no library-version`);
 	process.exit(1);
 }
-const readme = readFileSync('README.md', 'utf8');
-const install = /\bscrubreel@github:webflow\/scrubreel#v[^\s`]+/g;
-if (!readme.match(install)) {
-	console.error('README.md has no scrubreel@github:webflow/scrubreel#v<version> to install');
-	process.exit(1);
-}
-
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 pkg.version = version;
 writeFileSync('package.json', JSON.stringify(pkg, null, '\t') + '\n');
 writeFileSync(SKILL, skill.replace(libraryVersion, `$1'${version}'`));
-writeFileSync(
-	'README.md',
-	readme.replace(install, `scrubreel@github:webflow/scrubreel#v${version}`)
-);
-// The prompts that install name the tag too, and the runs carry them word for word.
-const PROMPTS = 'skills/scrubreel/assets/prompts.json';
-const EVALS = 'evals/evals.json';
-for (const file of [PROMPTS, EVALS]) {
-	writeFileSync(
-		file,
-		readFileSync(file, 'utf8').replace(install, `scrubreel@github:webflow/scrubreel#v${version}`)
-	);
-}
 
 const date = new Date().toISOString().slice(0, 10);
 const changelog = readFileSync('CHANGELOG.md', 'utf8');
@@ -74,17 +63,22 @@ sh('pnpm', ['check']);
 sh('pnpm', ['check:pkg']);
 sh('pnpm', ['test']);
 
-sh('git', ['add', 'package.json', 'CHANGELOG.md', SKILL, 'README.md', PROMPTS, EVALS]);
-sh('git', ['commit', '-m', `chore: release v${version}`]);
-const releaseCommit = sh('git', ['rev-parse', 'HEAD'], { capture: true }).trim();
+// Publish before the commit and the tag, so a publish that fails leaves
+// nothing behind but the bump, which one checkout undoes. The tree is dirty
+// here on purpose, hence no git checks: the same checks ran above.
+try {
+	sh('pnpm', ['publish', '--no-git-checks', ...process.argv.slice(3)]);
+} catch {
+	console.error(
+		`\npublish failed; nothing is committed or tagged. Undo the bump with:\n  git checkout package.json CHANGELOG.md ${SKILL}`
+	);
+	process.exit(1);
+}
 
-// The tag: main's release commit plus one detached commit adding dist/.
-sh('git', ['checkout', '--detach']);
-sh('git', ['add', '-f', 'dist']);
-sh('git', ['commit', '-m', `build: v${version} (dist)`]);
+sh('git', ['add', 'package.json', 'CHANGELOG.md', SKILL]);
+sh('git', ['commit', '-m', `chore: release v${version}`]);
 sh('git', ['tag', '-a', `v${version}`, '-m', `v${version}`]);
-sh('git', ['checkout', 'main']);
 
 console.log(
-	`\nv${version} tagged at ${releaseCommit} + dist. Push with:\n  git push origin main v${version}`
+	`\n${pkg.name}@${version} published and tagged. Push with:\n  git push origin main v${version}`
 );

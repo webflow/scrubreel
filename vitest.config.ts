@@ -29,11 +29,11 @@ export default defineConfig({
 					// Exact matches: a bare `scrubreel` prefix alias would swallow the sub-paths.
 					alias: [
 						{
-							find: /^scrubreel\/element$/,
+							find: /^@webflow\/scrubreel\/element$/,
 							replacement: new URL('./dist/element.js', import.meta.url).pathname
 						},
 						{
-							find: /^scrubreel$/,
+							find: /^@webflow\/scrubreel$/,
 							replacement: new URL('./dist/index.js', import.meta.url).pathname
 						}
 					]

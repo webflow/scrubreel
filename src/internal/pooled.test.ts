@@ -66,7 +66,7 @@ describe('poolFrom', () => {
 		});
 		// A component on a first visit mounts here, with the ladder still on its
 		// way, when the pool does not hold the reel yet.
-		expect(() => reels.pool.attach('hero', () => {})).toThrow(/E23 hero /);
+		expect(() => reels.pool.attach('hero', () => {})).toThrow(/E23 hero\b/);
 
 		const footing = poolFrom({ reels })!;
 		footing.attach((_f, i) => shown.push(i));

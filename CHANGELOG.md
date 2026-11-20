@@ -5,6 +5,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The package is published to npm as `@webflow/scrubreel`, in place of an install from a release
+  tag: `pnpm add @webflow/scrubreel`. Import from `@webflow/scrubreel` and its subpaths.
+- A console line or an error message ends at its code and values. It no longer carries a link;
+  `docs/messages.md`, which ships in the package, explains every code.
+
 ### Added
 
 - **`settle`: how near the picture comes before it lands.** `smoothProgress`,

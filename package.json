@@ -1,17 +1,18 @@
 {
-	"name": "scrubreel",
+	"name": "@webflow/scrubreel",
 	"version": "0.1.1",
 	"description": "Scroll-scrubbed, frame-accurate video via WebCodecs: a progressive .reel decoder, worker client, ladder picker and encoder CLI",
 	"license": "MIT",
 	"author": "Josh Kirk (https://x.com/joshgkirk)",
-	"private": true,
 	"type": "module",
 	"repository": "github:webflow/scrubreel",
-	"homepage": "https://skyline.webflow.io/scrubreel",
 	"bugs": "https://github.com/webflow/scrubreel/issues",
 	"packageManager": "pnpm@11.3.0",
 	"engines": {
 		"node": ">=22.12.0"
+	},
+	"publishConfig": {
+		"access": "public"
 	},
 	"sideEffects": [
 		"./dist/worker.js"
@@ -100,6 +101,7 @@
 	},
 	"scripts": {
 		"build": "rm -rf dist && tsdown && mv dist/handoff.iife.js dist/handoff.js && cp src/worker-entry.d.ts dist/worker.d.ts && cp src/handoff-entry.d.ts dist/handoff.d.ts && chmod +x dist/cli.js",
+		"prepublishOnly": "pnpm build",
 		"dev": "tsdown --watch",
 		"check": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
 		"check:pkg": "publint && attw --pack . --profile esm-only",

@@ -8,7 +8,7 @@
  * `drive` and a feature's `setup`: library calls and nothing else. Everything
  * else here is the scaffolding around them.
  */
-import type { PickedReel, PickReelOptions, Reel, Scrubreel } from 'scrubreel';
+import type { PickedReel, PickReelOptions, Reel, Scrubreel } from '@webflow/scrubreel';
 
 /** One reel's place on the page, as a host is handed it. */
 export interface Picture {

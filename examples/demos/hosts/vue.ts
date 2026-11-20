@@ -1,4 +1,4 @@
-import type { Reel } from 'scrubreel';
+import type { Reel } from '@webflow/scrubreel';
 import { createApp, h } from 'vue';
 import { buildSlots, openReels, removeSlots, sectionOf, track } from '../shared/sections';
 import type { Host, Mounted, Section } from '../shared/types';

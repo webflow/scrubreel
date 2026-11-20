@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import type { Scrubreel } from 'scrubreel';
-import { ScrubReel } from 'scrubreel/react';
-import { bindScroll } from 'scrubreel/scroll';
+import type { Scrubreel } from '@webflow/scrubreel';
+import { ScrubReel } from '@webflow/scrubreel/react';
+import { bindScroll } from '@webflow/scrubreel/scroll';
 
 interface Props {
 	id: string;

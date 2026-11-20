@@ -5,9 +5,9 @@
  */
 
 import { describe, expect, inject, it } from 'vitest';
-import { createSession, probeReelSupport, Scrubreel, type ReelManifest } from 'scrubreel';
-import { createWebGLSink } from 'scrubreel/webgl';
-import { defineScrubReel, type ScrubReelElement } from 'scrubreel/element';
+import { createSession, probeReelSupport, Scrubreel, type ReelManifest } from '@webflow/scrubreel';
+import { createWebGLSink } from '@webflow/scrubreel/webgl';
+import { defineScrubReel, type ScrubReelElement } from '@webflow/scrubreel/element';
 
 const url = inject('scrubreelDemo');
 const alphaUrl = inject('scrubreelAlphaDemo');

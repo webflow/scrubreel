@@ -53,7 +53,7 @@ export type ReelState = 'opening' | 'ready' | 'failed' | 'disposed';
 export type ReelMode = 'pending' | 'worker' | 'main';
 
 /**
- * Anything a scroll driver can point at: the adapters in `scrubreel/scroll` ask for no more. A
+ * Anything a scroll driver can point at: the adapters in `@webflow/scrubreel/scroll` ask for no more. A
  * `Reel` is one; so are `Scrubreel.target()` and `ReelPool.target(id)`.
  */
 export interface ProgressTarget {

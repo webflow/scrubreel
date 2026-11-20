@@ -5,7 +5,7 @@ import {
 	shutdown,
 	type Reel,
 	type ReelDiagnostics
-} from 'scrubreel';
+} from '@webflow/scrubreel';
 import { drawByteMap, readByteMap, type ByteMap } from '../shared/bytemap';
 import { liveHud, setText } from '../shared/hud';
 import { REEL_IDS } from '../shared/reels';

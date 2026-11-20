@@ -61,7 +61,7 @@ export function loadWebGLSink(): Promise<WebGLModule> {
  * that path loads on the first stacked frame, and the latest frame to arrive meanwhile is drawn
  * once it has. Where WebGL is missing, the 2D path draws the color half, opaque. `onFrame` throws
  * when the canvas cannot give a 2D context. For WebGL on every reel, use `createWebGLSink` from
- * `scrubreel/webgl`.
+ * `@webflow/scrubreel/webgl`.
  *
  * The backing store is sized once, at creation, from the canvas's CSS box. Call `resize()` when
  * the box changes. Size the canvas with CSS: an unstyled canvas takes its box from its own

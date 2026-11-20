@@ -69,7 +69,7 @@ scrubreel encode hero=master.mp4 footer=master.mp4:reverse \
   own names (`widths`, `gops`, `tmpDir`), not the flags', with
   `reels: [{ id, source, reverse, crf }]`; flags win.
 
-The library form is `encodeLadder(options)` from `scrubreel/encoder`; the
+The library form is `encodeLadder(options)` from `@webflow/scrubreel/encoder`; the
 example app's `scripts/generate.mjs` uses it.
 
 ## GOP is the scrub-latency knob
@@ -154,5 +154,5 @@ Byte for byte activeframe's `.af`. The header carries `codec`, `fps`,
 `description` (avcC / hvcC; unused for AV1) and per frame `{ o, l, t, ty, i }`
 (byte offset, length, presentation timestamp in microseconds, unique per
 frame; the decoder identifies output by it), `key`/`delta`, index. This
-encoder adds `fullRange`. `scrubreel/format` reads and writes it;
+encoder adds `fullRange`. `@webflow/scrubreel/format` reads and writes it;
 `scrubreel inspect` prints it.

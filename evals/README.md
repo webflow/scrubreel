@@ -119,7 +119,7 @@ Both pass either way: the README and the types were already enough for a capable
 
 What the baseline had to work out for itself, and the guide or this version of the package now says:
 
-- `npx scrubreel` printed nothing and exited 0 (fixed in `src/encoder/cli.ts`). Both baseline runs found the cause and called `node node_modules/scrubreel/dist/cli.js` instead.
+- `npx scrubreel` printed nothing and exited 0 (fixed in `src/encoder/cli.ts`). Both baseline runs found the cause and called `node node_modules/@webflow/scrubreel/dist/cli.js` instead.
 - A reset like `img { display: block }` keeps the poster up over the canvas. The guide's CSS has the `[hidden]` rule.
 - On `vite dev` the suffix Range is answered with the start of the file. When these runs were made Chrome's cache hid that behind a correct-looking `206`; the header is now asked for past the cache, so the console says it. The guide sends the agent to `scrubreel check`, which asks the server itself.
 

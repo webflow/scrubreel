@@ -1,5 +1,5 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-	optimizeDeps: { exclude: ['scrubreel'] }
+	optimizeDeps: { exclude: ['@webflow/scrubreel'] }
 });

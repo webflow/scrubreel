@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
-import { scrubreelRangePlugin } from 'scrubreel/vite';
+import { scrubreelRangePlugin } from '@webflow/scrubreel/vite';
 
 export default defineConfig({
-	optimizeDeps: { exclude: ['scrubreel'] },
+	optimizeDeps: { exclude: ['@webflow/scrubreel'] },
 	plugins: [scrubreelRangePlugin()]
 });

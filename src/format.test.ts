@@ -48,7 +48,7 @@ describe('parseHeaderFromTail', () => {
 
 	it('throws on a corrupt trailer', () => {
 		const junk = new Uint8Array(64).fill(0xff);
-		expect(() => parseHeaderFromTail(junk, 64)).toThrow(/E1 /);
+		expect(() => parseHeaderFromTail(junk, 64)).toThrow(/E1\b/);
 	});
 });
 

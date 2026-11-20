@@ -28,7 +28,7 @@ A request finds the nearest keyframe before it and decodes forward. Forward step
 
 - Shorter GOP: snappier backward scrubbing, larger files. Longer: the reverse.
 - The defaults pair a shorter GOP with the narrower rungs, since those go to slower devices. Keep that pairing when you pass `--gop`.
-- The measurements, and the reason not to go much above 10, are in `node_modules/scrubreel/docs/encoder.md` ("GOP is the scrub-latency knob").
+- The measurements, and the reason not to go much above 10, are in `node_modules/@webflow/scrubreel/docs/encoder.md` ("GOP is the scrub-latency knob").
 
 ## The ladder
 
@@ -53,7 +53,7 @@ The poster is what shows before the first frame, and all that shows where nothin
 
 A marker names a frame or a range: a stop to snap to, a chapter, a cue. The encoder forces a keyframe at each marker's start, so landing on one is a single decode.
 
-- Name the frames a driver stops on. With `import { cue, frameOf } from 'scrubreel/cues'`, `cue(reels, 'dock', fn)` fires as the picture crosses it, and keeps firing across the decoder being released and re-armed. `frameOf(reel, 'dock')` finds its frame on a reel that holds a decoder (`reels.reel()`).
+- Name the frames a driver stops on. With `import { cue, frameOf } from '@webflow/scrubreel/cues'`, `cue(reels, 'dock', fn)` fires as the picture crosses it, and keeps firing across the decoder being released and re-armed. `frameOf(reel, 'dock')` finds its frame on a reel that holds a decoder (`reels.reel()`).
 - A cue at or behind the first frame a re-armed or repainted reel shows fires again, so a handler that must run once keeps its own latch.
 
 ## Many reels on a page
@@ -67,4 +67,4 @@ Two session settings go in the one `configure()` call, before anything opens:
 
 ## Reduced motion
 
-By default a reel still follows the scroll, without easing, and a reel still downloading doesn't play ahead to where the scroll is as bytes land: the frame on show holds, and the picture cuts to the frame asked for once it can. Whether it should hold still on its poster instead is a decision for the page: `prefersReducedMotion()` and `onReducedMotionChange(fn)` in `scrubreel/a11y` report the preference.
+By default a reel still follows the scroll, without easing, and a reel still downloading doesn't play ahead to where the scroll is as bytes land: the frame on show holds, and the picture cuts to the frame asked for once it can. Whether it should hold still on its poster instead is a decision for the page: `prefersReducedMotion()` and `onReducedMotionChange(fn)` in `@webflow/scrubreel/a11y` report the preference.

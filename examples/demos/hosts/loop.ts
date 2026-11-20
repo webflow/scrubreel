@@ -1,4 +1,4 @@
-import { RunwayScroll } from 'runway-scroll';
+import { RunwayScroll } from '@webflow/runway-scroll';
 import { mountLoop, type LoopDriven } from '../shared/loop';
 import type { Host, Loop } from '../shared/types';
 

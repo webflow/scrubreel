@@ -184,9 +184,9 @@ export function setupSource(source: string): SetupSource | null {
  * `setup` already holds its imports and needs none of this.
  */
 const MODULES: Record<string, () => Promise<Record<string, unknown>>> = {
-	scrubreel: () => import('scrubreel'),
-	'scrubreel/a11y': () => import('scrubreel/a11y'),
-	'scrubreel/scroll': () => import('scrubreel/scroll'),
+	scrubreel: () => import('@webflow/scrubreel'),
+	'@webflow/scrubreel/a11y': () => import('@webflow/scrubreel/a11y'),
+	'@webflow/scrubreel/scroll': () => import('@webflow/scrubreel/scroll'),
 	'../shared/drag': () => import('./drag'),
 	'../shared/hud': () => import('./hud'),
 	'../shared/reels': () => import('./reels'),

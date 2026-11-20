@@ -9,7 +9,7 @@ adopts them by URL when the reel is opened.
 
 ## The artifact
 
-`scrubreel/handoff` is an IIFE of under 4 KB (`dist/handoff.js`) carrying the same
+`@webflow/scrubreel/handoff` is an IIFE of under 4 KB (`dist/handoff.js`) carrying the same
 `probeReelSupport`, `suggestTarget` and `pickVariant` the runtime uses, so the
 parse-time pick cannot drift from the app's. Inline it in the `<head>`, right
 after the viewport `<meta>`, and call it. The pick reads the viewport's width,
@@ -19,7 +19,7 @@ and the handoff downloads a rung the page never opens.
 ```html
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <script>
-	/* contents of node_modules/scrubreel/dist/handoff.js */
+	/* contents of node_modules/@webflow/scrubreel/dist/handoff.js */
 </script>
 <script>
 	scrubreelHandoff.start({ manifest: '/reels/manifest.json', reel: 'hero' });
@@ -29,7 +29,7 @@ and the handoff downloads a rung the page never opens.
 With Vite, the plugin does the inlining for every HTML entry, in the same place:
 
 ```ts
-import { scrubreelHandoffPlugin, scrubreelRangePlugin } from 'scrubreel/vite';
+import { scrubreelHandoffPlugin, scrubreelRangePlugin } from '@webflow/scrubreel/vite';
 export default defineConfig({
 	plugins: [
 		scrubreelRangePlugin(),
@@ -38,7 +38,7 @@ export default defineConfig({
 });
 ```
 
-Other bundlers: `import handoff from 'scrubreel/handoff?raw'` (or read the
+Other bundlers: `import handoff from '@webflow/scrubreel/handoff?raw'` (or read the
 file at build time) and emit it into the page.
 
 `start(options)` fetches the manifest and probes codecs in parallel, picks

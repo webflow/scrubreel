@@ -16,7 +16,7 @@ the first request is `Range: bytes=-65536` and it must come back as
 header. Two hosts are known to get this wrong:
 
 - Vite's static middleware answers the suffix form with the _first_ N bytes.
-  The `scrubreel/vite` plugin exists for this; use it in `vite dev` and
+  The `@webflow/scrubreel/vite` plugin exists for this; use it in `vite dev` and
   `vite preview`.
 - Cloudflare Workers Static Assets answers `200` with the whole file for any
   Range. Put the bytes somewhere that serves real 206s (R2 does), or run a

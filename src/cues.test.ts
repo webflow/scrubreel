@@ -1,5 +1,5 @@
 /**
- * `scrubreel/cues`: marker lookups and cues on a reel, and cues on a `Scrubreel` that outlive its
+ * `@webflow/scrubreel/cues`: marker lookups and cues on a reel, and cues on a `Scrubreel` that outlive its
  * decoders, on a main-thread session over mounted fake reels.
  */
 

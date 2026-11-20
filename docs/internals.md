@@ -129,7 +129,7 @@ When you remove a comment that explains why, put the why here.
 
 - The re-exports from `./plan`: only `arrivalTimes` and its types come through the root (the
   pool's distances, measured in time rather than in space). The rest of the planner stays behind
-  `scrubreel/plan`.
+  `@webflow/scrubreel/plan`.
 
 ## src/session.ts
 
@@ -143,7 +143,7 @@ When you remove a comment that explains why, put the why here.
 - `ReelSession.prefetch`: in worker mode the fetch runs in the worker, because its decoders need the bytes there. The retry on the main thread after a lost worker reads the store first and writes the completed download to it, as the main-thread path does. `prefetchPriority` goes with every path, the `prefetch` message, the main-thread `open` and the retry; left unset it stays `undefined` rather than `'auto'`, so the requests carry no `priority` at all and are the ones they were before the option.
 - `Resolved.keepTails`: reaches both caches, the worker's through the `init` message and the main thread's through `#cacheFrom`, so a reel that fails over to the main thread keeps the headers the main-thread cache has seen (not the worker's: they went with it).
 - `ReelSession.#cache`, `#mainCache`: the main-thread byte cache is built on the first main-thread need, after `main-thread.ts` has loaded. Until then `isCached`, `evict`, `dispose` and `#persistWhenComplete` treat it as empty, which it is.
-- `ReelSession.mainThreadCache`: `scrubreel/testing` imports the main-thread module statically and hands it over, so a test mounts a file synchronously, without marking the session used or settling its mode.
+- `ReelSession.mainThreadCache`: `@webflow/scrubreel/testing` imports the main-thread module statically and hands it over, so a test mounts a file synchronously, without marking the session used or settling its mode.
 - `ReelSession.#adoptParked`: only the registry lookup is static. A parked value goes to `adopt.ts`, which discards it when the bytes are already here (mounted, persisted), since the parse-time fetch is then surplus. That check runs after the import resolves, and can only see more bytes than it would have before.
 - `ReelSession.#adopting`: an adoption under way, from `#adoptParked` or `adoptHandoff`, until its source exists: `pump-open` posted to the worker, or `openWith` on the main-thread cache. Taking the handoff is synchronous but the rest waits on the `adopt.ts` import and the worker, so a second `open` or `prefetch` of the URL that did not wait for it would post its own `create` or `prefetch` first, and the worker's `openWith` would then keep that source: two downloads of one file.
 - `ReelSession.#ensureWorker`, `worker.onerror`: a script that fails to load or throws on evaluation fires `error` before any hello: fall back at once rather than waiting out the timeout.
@@ -269,7 +269,7 @@ When you remove a comment that explains why, put the why here.
 - `responseBody`: no streamable body (some proxies, very old engines) is delivered as one chunk.
 - `responseTail`: a 200 means the server ignored the Range header and is sending the whole file: cancel it immediately rather than read a duplicate download, and report unusable. A 206's span must start exactly at `total - suffixBytes`, 0 for a file smaller than the suffix.
 - `rangeStreamFrom`: the seek and gap-fill counterpart of `rangeFrom`, which buffers its whole answer. Verified the same way: a server that answers with the wrong span, or ignores the range and sends the whole file, gets null rather than having its bytes written at an offset they do not belong at.
-- `ReelBody`, `ReelTail` [internal, but they appear in `scrubreel/testing` signatures]: `ReelBody.contentLength` is from the Content-Length header, null when unknown (chunked, proxies). `ReelTail.total` is the total size of the file per Content-Range, null when not stated. `ReelTail.bytes` is the file's last `bytes.length` bytes, or null when unusable.
+- `ReelBody`, `ReelTail` [internal, but they appear in `@webflow/scrubreel/testing` signatures]: `ReelBody.contentLength` is from the Content-Length header, null when unknown (chunked, proxies). `ReelTail.total` is the total size of the file per Content-Range, null when not stated. `ReelTail.bytes` is the file's last `bytes.length` bytes, or null when unusable.
 
 ### `SourceCache`
 
@@ -367,7 +367,7 @@ Unchanged.
 
 ## src/internal/pooled.ts
 
-- File header: type-only imports on purpose. Nothing here constructs a `ReelPool` or a `Scrubreel`, so a page that only ever imports `scrubreel/react` does not pull the picker in with it.
+- File header: type-only imports on purpose. Nothing here constructs a `ReelPool` or a `Scrubreel`, so a page that only ever imports `@webflow/scrubreel/react` does not pull the picker in with it.
 - Not repeated here because CHANGELOG.md already has it: why `poolFrom` sends the frames and the progress through the `Scrubreel` wherever there is one and reads the pool only for its events and its live handle ("The wrappers wait for the pick").
 
 ## src/internal/timeout.ts

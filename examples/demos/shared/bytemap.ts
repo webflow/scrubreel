@@ -4,7 +4,7 @@
  * frame asked for. Every figure is a fraction of the file, so a bar of any
  * width draws it.
  */
-import type { Reel, ReelDiagnostics, ReelFrameMeta } from 'scrubreel';
+import type { Reel, ReelDiagnostics, ReelFrameMeta } from '@webflow/scrubreel';
 
 export interface ByteMap {
 	/** Bytes from the front. */

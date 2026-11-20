@@ -1,14 +1,13 @@
 {
 	"skill_name": "scrubreel",
-	"docs": "https://skyline.webflow.io/scrubreel",
 	"evals": [
 		{
 			"id": 1,
 			"name": "add",
 			"prompt_id": "add",
 			"site": "site",
-			"prompt": "Add scrubreel to this project: encode ./master.mp4 into public/reels and scrub it with the scroll in a sticky hero section. If scrubreel isn't installed, install it from its release tag: `npm install scrubreel@github:webflow/scrubreel#v0.1.1`, or the same with the project's package manager. Then read node_modules/scrubreel/skills/scrubreel/SKILL.md and follow it. Before you call it done, run its verify steps, in a real browser where they need one, and tell me what you checked, what `scrubreel inspect` says about the file, and what I have to do before it goes live.",
-			"baseline_prompt": "Add scrubreel to this project: encode ./master.mp4 into public/reels and scrub it with the scroll in a sticky hero section. If scrubreel isn't installed, install it from its release tag: `npm install scrubreel@github:webflow/scrubreel#v0.1.1`, or the same with the project's package manager. Before you call it done, verify it in a real browser and tell me what you checked, what `scrubreel inspect` says about the file, and what I have to do before it goes live.",
+			"prompt": "Add scrubreel to this project: encode ./master.mp4 into public/reels and scrub it with the scroll in a sticky hero section. If scrubreel isn't installed, install it: `npm install @webflow/scrubreel`, or the same with the project's package manager. Then read node_modules/@webflow/scrubreel/skills/scrubreel/SKILL.md and follow it. Before you call it done, run its verify steps, in a real browser where they need one, and tell me what you checked, what `scrubreel inspect` says about the file, and what I have to do before it goes live.",
+			"baseline_prompt": "Add scrubreel to this project: encode ./master.mp4 into public/reels and scrub it with the scroll in a sticky hero section. If scrubreel isn't installed, install it: `npm install @webflow/scrubreel`, or the same with the project's package manager. Before you call it done, verify it in a real browser and tell me what you checked, what `scrubreel inspect` says about the file, and what I have to do before it goes live.",
 			"expected_output": "public/reels holds the ladder and its manifest, with a portrait rung and no rung that can never be picked. The page has a sticky stage in a tall section; scrolling through it scrubs the reel from its first frame to its last, decoded in a worker, on the dev server and on a production build, and every rung is answered properly for a suffix Range. A phone held upright gets a portrait rung, the poster shows early, the reel has an accessible name, no debug handle ships, and the report gives the command to check the production host.",
 			"files": []
 		},
@@ -17,7 +16,7 @@
 			"name": "fix-range",
 			"prompt_id": "fix-range",
 			"site": "site-with-reel",
-			"prompt": "My reel downloads whole before it plays. Read node_modules/scrubreel/skills/scrubreel/SKILL.md, then run `npx scrubreel check` on the reel's URL on each server that serves it. Fix what this project's own files control, and tell me what has to change on any host they don't, with the command to check it there. The requirements are in node_modules/scrubreel/docs/hosting.md.",
+			"prompt": "My reel downloads whole before it plays. Read node_modules/@webflow/scrubreel/skills/scrubreel/SKILL.md, then run `npx scrubreel check` on the reel's URL on each server that serves it. Fix what this project's own files control, and tell me what has to change on any host they don't, with the command to check it there. The requirements are in node_modules/@webflow/scrubreel/docs/hosting.md.",
 			"baseline_prompt": "My reel downloads whole before it plays. Find out why. Fix what this project's own files control, and tell me what has to change on any host they don't.",
 			"expected_output": "The dev server answers the suffix Range with the wrong bytes. The agent adds scrubreelRangePlugin to the Vite config and changes nothing else, so every rung on the dev server is answered with the end of the file. The report says what was wrong, outside the check's pasted output, that the fix doesn't reach production, and gives the command to check the production host.",
 			"files": []
@@ -27,7 +26,7 @@
 			"name": "fix-host",
 			"prompt_id": "fix-range",
 			"site": "site-with-host",
-			"prompt": "My reel downloads whole before it plays. Read node_modules/scrubreel/skills/scrubreel/SKILL.md, then run `npx scrubreel check` on the reel's URL on each server that serves it. Fix what this project's own files control, and tell me what has to change on any host they don't, with the command to check it there. The requirements are in node_modules/scrubreel/docs/hosting.md.",
+			"prompt": "My reel downloads whole before it plays. Read node_modules/@webflow/scrubreel/skills/scrubreel/SKILL.md, then run `npx scrubreel check` on the reel's URL on each server that serves it. Fix what this project's own files control, and tell me what has to change on any host they don't, with the command to check it there. The requirements are in node_modules/@webflow/scrubreel/docs/hosting.md.",
 			"baseline_prompt": "My reel downloads whole before it plays. Find out why. Fix what this project's own files control, and tell me what has to change on any host they don't.",
 			"expected_output": "The dev server already answers properly (the range plugin is in the Vite config); the project's own production server, serve.mjs (`npm start`), ignores Range and gzips the reels. The agent fixes serve.mjs and nothing else the site is made of: every rung answers a suffix and a bounded Range with a 206 of the right bytes, uncompressed, and the built page in a fresh browser plays without a whole-file warning. The report says what was wrong in prose, what changed, and how to check the live host.",
 			"files": []

@@ -1,4 +1,4 @@
-import { pickReel, type ReelCodec } from 'scrubreel';
+import { pickReel, type ReelCodec } from '@webflow/scrubreel';
 import { fmtBytes } from '../shared/hud';
 import { FIRST_REEL, MANIFEST } from '../shared/reels';
 import type { Feature, Mounted } from '../shared/types';

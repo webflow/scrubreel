@@ -17,7 +17,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
-import { encodeLadder, readReelHeader, resolveFfmpeg } from 'scrubreel/encoder';
+import { encodeLadder, readReelHeader, resolveFfmpeg } from '@webflow/scrubreel/encoder';
 
 const force = process.argv.includes('--force');
 const forceProduct = force || process.argv.includes('--product');

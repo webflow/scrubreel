@@ -158,8 +158,8 @@ describe('main-thread mode', () => {
 		const reel = s.open(url, { onFrame: () => {} });
 		const states: string[] = [];
 		reel.on('state', (state) => states.push(state));
-		await expect(reel.ready).rejects.toThrow(/E5 /);
-		await expect(reel.firstFrame).rejects.toThrow(/E5 /);
+		await expect(reel.ready).rejects.toThrow(/E5\b/);
+		await expect(reel.firstFrame).rejects.toThrow(/E5\b/);
 		expect(reel.state).toBe('failed');
 		expect(states).toEqual(['failed']);
 		s.dispose();
@@ -180,7 +180,7 @@ describe('main-thread mode', () => {
 		const { s, url } = mainSession(fakeReel());
 		const reel = s.open(url, { onFrame: () => {} });
 		reel.dispose();
-		await expect(reel.ready).rejects.toThrow(/E9 /);
+		await expect(reel.ready).rejects.toThrow(/E9\b/);
 		reel.setFrame(1); // no-op, no throw
 		s.dispose();
 	});
@@ -806,7 +806,7 @@ describe('the default session', () => {
 		const reel = openReel(url, { onFrame: () => {} });
 		await reel.ready;
 		expect(reel.mode).toBe('main');
-		expect(() => configure({ mode: 'main' })).toThrow(/E3 /);
+		expect(() => configure({ mode: 'main' })).toThrow(/E3\b/);
 		shutdown();
 		expect(reel.state).toBe('disposed');
 		expect(() => configure({ mode: 'main', logger: null })).not.toThrow();

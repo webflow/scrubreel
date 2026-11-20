@@ -150,7 +150,7 @@ function normalize(reels: ReelInput | ReelInput[]): ScrubreelReel[] {
  * `target(id)` to a scroll adapter.
  *
  * The constructor returns at once. A consumer attached or a progress set before its reel exists is
- * held and applied when it does, as is a cue from `scrubreel/cues`. Await `ready` to wait for the
+ * held and applied when it does, as is a cue from `@webflow/scrubreel/cues`. Await `ready` to wait for the
  * picks. A method's `id` may be omitted while this holds one reel; among several, omitting it
  * throws.
  *

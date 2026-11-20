@@ -23,6 +23,7 @@ const skill = join(root, 'skills', 'scrubreel');
 const read = (...path: string[]) => readFileSync(join(...path), 'utf8');
 
 const pkg = JSON.parse(read(root, 'package.json')) as {
+	name: string;
 	version: string;
 	repository: string;
 	files: string[];
@@ -53,9 +54,10 @@ const field = (name: string) =>
 		'$2'
 	);
 
-/** The source behind a package entry: `scrubreel/scroll` is `src/scroll.ts`. */
+/** The source behind a package entry: `@webflow/scrubreel/scroll` is `src/scroll.ts`. */
 function load(specifier: string): Promise<Record<string, unknown>> {
-	const name = specifier === 'scrubreel' ? 'index' : specifier.slice('scrubreel/'.length);
+	const name =
+		specifier === '@webflow/scrubreel' ? 'index' : specifier.slice('@webflow/scrubreel/'.length);
 	const path = join(root, 'src', `${name}.ts`);
 	return import(path) as Promise<Record<string, unknown>>;
 }
@@ -107,7 +109,7 @@ describe('the guide', () => {
 			)
 		);
 		const paths = new Set(
-			[...guide.matchAll(/node_modules\/scrubreel\/([\w./-]*[\w/])/g)].map((m) => m[1]!)
+			[...guide.matchAll(/node_modules\/@webflow\/scrubreel\/([\w./-]*[\w/])/g)].map((m) => m[1]!)
 		);
 		expect(paths.size).toBeGreaterThan(0);
 
@@ -152,7 +154,9 @@ describe('the guide', () => {
 	});
 
 	it('imports what the entries export', async () => {
-		const imports = [...guide.matchAll(/import \{([^}]+)\} from '(scrubreel(?:\/[a-z0-9]+)?)'/g)];
+		const imports = [
+			...guide.matchAll(/import \{([^}]+)\} from '(@webflow\/scrubreel(?:\/[a-z0-9]+)?)'/g)
+		];
 		expect(imports.length).toBeGreaterThan(0);
 
 		for (const [, names, specifier] of imports) {
@@ -163,11 +167,11 @@ describe('the guide', () => {
 	});
 
 	it.each([
-		['scrubreel', ['Scrubreel', 'configure', 'decodeMode']],
-		['scrubreel/scroll', ['bindScroll', 'scrollTriggerVars', 'sectionProgress']],
-		['scrubreel/a11y', ['prefersReducedMotion', 'onReducedMotionChange']],
-		['scrubreel/vite', ['scrubreelRangePlugin']],
-		['scrubreel/testing', ['fakeReel', 'installFakeWebCodecs']]
+		['@webflow/scrubreel', ['Scrubreel', 'configure', 'decodeMode']],
+		['@webflow/scrubreel/scroll', ['bindScroll', 'scrollTriggerVars', 'sectionProgress']],
+		['@webflow/scrubreel/a11y', ['prefersReducedMotion', 'onReducedMotionChange']],
+		['@webflow/scrubreel/vite', ['scrubreelRangePlugin']],
+		['@webflow/scrubreel/testing', ['fakeReel', 'installFakeWebCodecs']]
 	])('names exports %s has', async (specifier, names) => {
 		const entry = await load(specifier);
 		expect(guide).toContain(specifier);
@@ -178,8 +182,8 @@ describe('the guide', () => {
 	});
 
 	it('quotes the numbers the library uses', async () => {
-		const scroll = await load('scrubreel/scroll');
-		const pool = await load('scrubreel/pool');
+		const scroll = await load('@webflow/scrubreel/scroll');
+		const pool = await load('@webflow/scrubreel/pool');
 
 		expect(guide).toContain(`Range: bytes=-${REEL_TAIL_BYTES}`);
 		expect(guide).toContain(`Default \`${String(scroll.DEFAULT_SMOOTH)}\``);
@@ -224,7 +228,9 @@ describe('prompts.json', () => {
 
 	it('points every prompt at the guide', () => {
 		for (const prompt of prompts)
-			expect(prompt.text, prompt.id).toContain('node_modules/scrubreel/skills/scrubreel/SKILL.md');
+			expect(prompt.text, prompt.id).toContain(
+				'node_modules/@webflow/scrubreel/skills/scrubreel/SKILL.md'
+			);
 	});
 
 	it('is what evals/evals.json runs, word for word', () => {
@@ -254,7 +260,7 @@ describe('agents-snippet.md', () => {
 	});
 
 	it('sends the agent to the guide and its house rules', () => {
-		expect(snippet).toContain('node_modules/scrubreel/skills/scrubreel/SKILL.md');
+		expect(snippet).toContain('node_modules/@webflow/scrubreel/skills/scrubreel/SKILL.md');
 		expect(snippet).toContain('references/taste.md');
 		expect(existsSync(join(skill, 'references', 'taste.md'))).toBe(true);
 	});
@@ -262,7 +268,9 @@ describe('agents-snippet.md', () => {
 	it('is what the README shows, word for word', () => {
 		const fences = [...readme.matchAll(/^```md\n([\s\S]*?)\n```$/gm)].map((m) => m[1]);
 		expect(fences).toContain(snippet.trimEnd());
-		expect(readme).toContain('node_modules/scrubreel/skills/scrubreel/assets/agents-snippet.md');
+		expect(readme).toContain(
+			'node_modules/@webflow/scrubreel/skills/scrubreel/assets/agents-snippet.md'
+		);
 	});
 });
 
@@ -285,35 +293,28 @@ describe('README.md', () => {
 		}
 	});
 
-	it('installs this version, from its tag on webflow/scrubreel', () => {
-		const installs = [...readme.matchAll(/\bscrubreel@github:([\w.-]+\/[\w.-]+)#v([^\s`]+)/g)];
-		expect(installs.length).toBeGreaterThan(0);
-		for (const [line, repository, version] of installs) {
-			expect(repository, line).toBe('webflow/scrubreel');
-			expect(version, line).toBe(pkg.version);
-		}
+	it('installs from npm, as @webflow/scrubreel, and pins no git tag', () => {
+		expect(pkg.name).toBe('@webflow/scrubreel');
 		expect(pkg.repository).toBe('github:webflow/scrubreel');
-		// A prompt that installs names the same tag, and so does the run's baseline prompt.
+		expect(readme).toContain('pnpm add @webflow/scrubreel\n');
+		// The prompts that install, and the run's baseline prompt, name the same package.
 		const { evals } = JSON.parse(read(root, 'evals', 'evals.json')) as {
 			evals: { prompt: string; baseline_prompt: string }[];
 		};
 		const texts = [
+			readme,
 			...prompts.map((p) => p.text),
 			...evals.flatMap((e) => [e.prompt, e.baseline_prompt])
 		];
-		for (const text of texts)
-			for (const [line, repository, version] of text.matchAll(
-				/\bscrubreel@github:([\w.-]+\/[\w.-]+)#v([^\s`]+)/g
-			)) {
-				expect(repository, line).toBe('webflow/scrubreel');
-				expect(version, line).toBe(pkg.version);
-			}
+		for (const text of texts) expect(text).not.toMatch(/scrubreel@github:/);
+		for (const text of [...prompts.map((p) => p.text), ...evals.map((e) => e.prompt)])
+			if (text.includes('npm install')) expect(text).toContain('`npm install @webflow/scrubreel`');
 		// The old home's tags carry no guide, and four of them outrank 0.1.1.
 		expect(readme).not.toContain('joshkirk/');
 	});
 
 	it('points at the guide and at docs that ship', () => {
-		expect(readme).toContain('node_modules/scrubreel/skills/scrubreel/');
+		expect(readme).toContain('node_modules/@webflow/scrubreel/skills/scrubreel/');
 		expect(pkg.files).toContain('skills');
 
 		// Maintainer documents stay in the repository.

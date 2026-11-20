@@ -16,7 +16,7 @@
 		"lucide": "^1.41.0",
 		"react": "^19.2.8",
 		"react-dom": "^19.2.8",
-		"runway-scroll": "^0.4.0",
+		"@webflow/runway-scroll": "^0.4.0",
 		"scrubreel": "workspace:*",
 		"sucrase": "^3.35.1",
 		"svelte": "^5.57.0",

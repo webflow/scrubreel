@@ -1,6 +1,6 @@
-import type { Scrubreel } from 'scrubreel';
-import { attachKeyboard } from 'scrubreel/a11y';
-import { cue, cueRange, markerAt } from 'scrubreel/cues';
+import type { Scrubreel } from '@webflow/scrubreel';
+import { attachKeyboard } from '@webflow/scrubreel/a11y';
+import { cue, cueRange, markerAt } from '@webflow/scrubreel/cues';
 import { liveHud } from '../shared/hud';
 import { REEL_IDS } from '../shared/reels';
 import type { Feature } from '../shared/types';

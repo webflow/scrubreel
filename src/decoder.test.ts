@@ -77,7 +77,7 @@ describe('readiness', () => {
 		cache.openWith(url, undefined, body.input, goodTail(file));
 		body.finish();
 		const af = new ReelDecoder(url, { process: () => {} }, { cache });
-		await expect(af.ready).rejects.toThrow(/E5 /);
+		await expect(af.ready).rejects.toThrow(/E5\b/);
 		expect(af.state).toBe('failed');
 	});
 });

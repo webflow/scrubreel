@@ -232,7 +232,7 @@ describe('Scrubreel', () => {
 					{ id: 'b', url: mounted('b') }
 				]
 			})
-		).toThrow(/E14 1 2 /);
+		).toThrow(/E14 1 2\b/);
 		expect(() =>
 			scrubreel({
 				wrapper: [one.el, two.el, box('three').el],
@@ -241,7 +241,7 @@ describe('Scrubreel', () => {
 					{ id: 'b', url: mounted('b') }
 				]
 			})
-		).toThrow(/E14 3 2 /);
+		).toThrow(/E14 3 2\b/);
 	});
 
 	it('pairs one box to each reel, in the order they were given', async () => {

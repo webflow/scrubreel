@@ -147,7 +147,7 @@ for (const [config, pkg] of Object.entries(templates)) {
 			run(
 				'node',
 				[
-					'node_modules/scrubreel/dist/cli.js',
+					'node_modules/@webflow/scrubreel/dist/cli.js',
 					'encode',
 					'hero=master.mp4',
 					'--out',

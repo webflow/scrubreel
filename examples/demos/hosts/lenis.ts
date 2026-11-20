@@ -1,5 +1,5 @@
 import Lenis from 'lenis';
-import { bindScroll } from 'scrubreel/scroll';
+import { bindScroll } from '@webflow/scrubreel/scroll';
 import { mountWith } from '../shared/sections';
 import type { Driven, Host, Picture } from '../shared/types';
 

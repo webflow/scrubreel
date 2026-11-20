@@ -1,8 +1,7 @@
 /**
  * Where the library's warnings go. `null` silences it; the default is console warn/error only.
- * Each call passes a message code, which `docs/messages.md` and
- * https://skyline.webflow.io/scrubreel/messages explain, then the values that locate the problem: a URL, a
- * status, an `Error`.
+ * Each call passes a message code, which `docs/messages.md` (shipped in the package) explains, then the
+ * values that locate the problem: a URL, a status, an `Error`.
  */
 export interface ReelLogger {
 	info?(code: string, ...values: unknown[]): void;
@@ -10,12 +9,9 @@ export interface ReelLogger {
 	error?(code: string, ...values: unknown[]): void;
 }
 
-const link = (code: string) =>
-	`https://skyline.webflow.io/scrubreel/messages#${code.toLowerCase()}`;
-
 export const consoleLogger: ReelLogger = {
-	warn: (code, ...values) => console.warn(`[scrubreel] ${code}`, ...values, link(code)),
-	error: (code, ...values) => console.error(`[scrubreel] ${code}`, ...values, link(code))
+	warn: (code, ...values) => console.warn(`[scrubreel] ${code}`, ...values),
+	error: (code, ...values) => console.error(`[scrubreel] ${code}`, ...values)
 };
 
 export function log(
@@ -28,7 +24,7 @@ export function log(
 }
 
 export const message = (code: string, ...values: unknown[]): string =>
-	['scrubreel', code, ...values, link(code)].join(' ');
+	['scrubreel', code, ...values].join(' ');
 
 export const fail = (code: string, ...values: unknown[]): Error =>
 	new Error(message(code, ...values));
