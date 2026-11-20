@@ -60,6 +60,12 @@ importers:
       '@fontsource-variable/inter':
         specifier: ^5.3.0
         version: 5.3.0
+      '@webflow/runway-scroll':
+        specifier: ^0.4.0
+        version: 0.4.0
+      '@webflow/scrubreel':
+        specifier: workspace:*
+        version: link:../..
       gsap:
         specifier: 3.15.0
         version: 3.15.0
@@ -75,12 +81,6 @@ importers:
       react-dom:
         specifier: ^19.2.8
         version: 19.2.8(react@19.2.8)
-      runway-scroll:
-        specifier: ^0.4.0
-        version: 0.4.0
-      scrubreel:
-        specifier: workspace:*
-        version: link:../..
       sucrase:
         specifier: ^3.35.1
         version: 3.35.1
@@ -809,6 +809,10 @@ packages:
   '@vue/shared@3.5.42':
     resolution: {integrity: sha512-2rPxex1jQf4jvl9MOHl6YaXCPcrNqz/FstMOEh3QWY+/OME9nQTvl9WYeCwhW7AFjaR0SnngZGlp/wkR6rkI6g==}
 
+  '@webflow/runway-scroll@0.4.0':
+    resolution: {integrity: sha512-1yk/AFkOsBykzm+AxjLOzHBDq1/ORgOEG9q5qOSLzdWG+L+v83hnY762dzG/VzdMFljiw0rz337FU3m2CvNfrw==}
+    engines: {node: '>=22.12.0'}
+
   '@yuku-codegen/binding-android-arm64@0.9.3':
     resolution: {integrity: sha512-viote6xAyL5cKLquV2X2wRfopSckH+msDYbaI8Hh8JAaogYs8MJZVRUbSrbsY29TaPrIFZwNRwQ8+YSxs0dkGw==}
     cpu: [arm64]
@@ -1438,10 +1442,6 @@ packages:
     resolution: {integrity: sha512-g0EtLvBjTUB7jhyV0S/TCup3v/XSVl45vUIGbOGU4QPiyjTenCe4mKuFvW9fEgYmS2Fo42AUssRmNuMziXdrig==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
-
-  runway-scroll@0.4.0:
-    resolution: {integrity: sha512-I58qBvFsksucAHOIwlV2Gl+01IcIyk0cj6s+YSeagmVyRelWnlnvcyFppXMHmJXixsnD9CBwhwB9GfU7vTtDLg==}
-    engines: {node: '>=22.12.0'}
 
   sade@1.8.1:
     resolution: {integrity: sha512-xal3CZX1Xlo/k4ApwCFrHVACi9fBqJ7V+mwhBsuf/1IOKbBy098Fex+Wa/5QMubw09pSZ/u8EY8PWgevJsXp1A==}
@@ -2351,6 +2351,8 @@ snapshots:
 
   '@vue/shared@3.5.42': {}
 
+  '@webflow/runway-scroll@0.4.0': {}
+
   '@yuku-codegen/binding-android-arm64@0.9.3':
     optional: true
 
@@ -2822,8 +2824,6 @@ snapshots:
       '@rolldown/binding-openharmony-arm64': 1.2.7
       '@rolldown/binding-win32-arm64-msvc': 1.2.7
       '@rolldown/binding-win32-x64-msvc': 1.2.7
-
-  runway-scroll@0.4.0: {}
 
   sade@1.8.1:
     dependencies:
