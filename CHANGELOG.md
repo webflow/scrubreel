@@ -212,6 +212,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **A frame decoded for a reel just disposed is closed.** In worker mode, a
+  frame the worker had posted before it read a reel's `dispose` reached the
+  page with no reel left to take it, and was dropped unclosed: it pinned its
+  decoder buffer until it was collected, and Chrome logged that a `VideoFrame`
+  was garbage collected without being closed. A page that disposes reels as
+  they play, one for each project a visitor opens, logged it every few clicks.
+  The session closes such a frame as it arrives.
 - **A session starts where reading `caches` throws.** Firefox throws a
   `SecurityError` for `caches` on some insecure origins and in some private
   windows, and `cacheApiStore()` read it bare, so `createSession()`, and the
