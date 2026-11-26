@@ -642,9 +642,14 @@ export class ReelSession {
 
 	#dispatch(h: WorkerHandle, msg: FromWorker): void {
 		switch (msg.t) {
+			case 'frame': {
+				const remote = h.remotes.get(msg.id);
+				if (remote) remote.receive(msg);
+				else msg.frame.close();
+				break;
+			}
 			case 'ready':
 			case 'ready-error':
-			case 'frame':
 			case 'state':
 			case 'diag':
 				h.remotes.get(msg.id)?.receive(msg);

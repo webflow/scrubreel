@@ -290,6 +290,25 @@ describe('worker mode', () => {
 		expect(w.terminated).toBe(true);
 	});
 
+	it('closes a frame the worker posted before it saw the reel disposed', async () => {
+		const { s, reel, frames, w, id } = await workerReel();
+		reel.setFrame(2);
+		reel.dispose();
+
+		// Decoded and posted before the worker read the dispose: no reel is left to take it.
+		const frame = new FakeVideoFrame(2 * FAKE_FRAME_US);
+		w.emit({
+			t: 'frame',
+			id,
+			index: 2,
+			frame: frame as unknown as VideoFrame,
+			stats: { configures: 1, decodes: 3, dropped: 0, displayed: 1 }
+		});
+		expect(frame.closed).toBe(true);
+		expect(frames).toEqual([]);
+		s.dispose();
+	});
+
 	it('fails over to the main thread when the worker dies, re-issuing the last request', async () => {
 		const { s, url, reel, frames, w, file } = await workerReel();
 		// The bytes the main-thread decoder will need once it takes over.

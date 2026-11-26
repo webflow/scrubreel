@@ -117,7 +117,8 @@ but during a sustained _backward_ scrub the queue is rarely empty, so every rend
 risks a `reset()` + `configure()`, which on hardware decoders is a media-service round trip, not a
 call. We carry both rules behind `ReelOptions.backwardSeek` (`'reset'`, upstream's,
 and `'resync'`: feed the key..target range on top of the queue. A keyframe re-syncs the
-stream wherever it is, and the superseded outputs are dropped by the pending-index check,
+stream wherever it is, and the superseded outputs are dropped by the pending-index check
+(those asked for since the frame on show are delivered since, B6),
 resetting only past `MAX_QUEUE`), switchable live, with `diagnostics.stats` counting
 configures, decodes fed and outputs dropped.
 
@@ -137,6 +138,48 @@ and it never mis-landed or threw. `'resync'` ships as the default; the caveat is
 every datapoint above is one machine's hardware decoders. Software decoders (where the
 queue survives longer, multiplying `reset`'s reconfigures) should only widen the gap, but
 were not measured. This is the upstreamable change, together with A9.
+
+**B6. A frame that lands late is still shown, and a decoder that is behind is paced.**
+Upstream delivers an output only if it answers the latest request, and so did we. That
+holds while the decoder answers before the next request comes. One that answers later
+(Android's MediaCodec holds a few frames; a phone decoding a wide rung in software is
+slower than the frame rate) has every output overtaken by the next request, and a reel
+asked for a frame every 33 ms, as a page playing it by its own clock asks, showed nothing
+while the requests kept coming. A9's drain made it worse: armed once by a burst of feeds
+rather than by the last of them, it flushed a decoder whose queue had drained but whose
+frames were still on their way every 50 ms or so, and each flush sent the next request
+back to its keyframe. Three changes, together:
+
+- `#onFrame` delivers a frame asked for by an earlier request than the pending one but a
+  later one than the frame on show, as it lands. Ordered by request, not by frame index, so
+  a reel played round its loop (134, then 0) keeps showing, and a frame asked for before the
+  one on show never is. Frames a GOP walk passes through were never asked for and are still
+  dropped.
+- A forward request fills the decoder's queue only up to `PACE` chunks and feeds on as it
+  drains (`dequeue`). A decoder that is behind then skips to the next keyframe as soon as
+  the target is in a later GOP, without a reset, rather than decode the rest of a GOP it can
+  no longer show in time. Forward requests still never reset (B1).
+- The drain is re-armed by every feed, so it flushes only once the decoder has gone unfed
+  for 50 ms, as A9 meant, and never while a target is still waiting to be fed.
+
+Measured 2026-11-25 in headless Chrome on an M-series Mac: a page playing a 2736×1560 H.264
+reel (GOP 30) round its loop by its own clock at 30 fps for 11 s, as an Android phone
+(`prefer-software`), with the worker's `VideoDecoder` wrapped to model a slower one. Frames
+shown, and chunks decoded, before → after:
+
+| decoder model                        | frames shown      | chunks decoded |
+| ------------------------------------ | ----------------- | -------------- |
+| 50 fps, frames out 100 ms late       | 1 → 325, 3 behind | 498 → 359      |
+| 50 fps, a frame out 3 chunks later   | 6 → 326, 3 behind | 588 → 330      |
+| 22 fps, slower than the reel         | 1 → 228, 20.9 a s | → 232          |
+| the Mac's own software decoder       | 325 → 329         | 356 → 330      |
+| the Mac's hardware decoder (desktop) | 328 → 329         | 377 → 330      |
+
+The 22 fps decoder now lags 3 frames after each keyframe and 12 before the next, then skips
+the rest of that GOP; at 14 fps, 9 and 25. The "before" decodes of the last two rows are
+the drain's flushes: a walk back from the keyframe each time. A phone (an Honor X6c, in
+Chrome) showed the first two rows' symptom: its picture held a third to half a second, then
+jumped ahead.
 
 ---
 

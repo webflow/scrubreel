@@ -280,7 +280,7 @@ export interface FedChunk {
 /**
  * A scripted `VideoDecoder`. `FakeVideoDecoder.mode` sets how `decode` answers: `'auto'` outputs
  * at once, `'hold'` holds every output until `flush()`, and `'queue'` outputs on `deliver()`,
- * with `decodeQueueSize` counting the backlog.
+ * with `decodeQueueSize` counting the backlog and `ondequeue` called after each output.
  */
 export class FakeVideoDecoder {
 	/** Every decoder constructed since the last `FakeVideoDecoder.reset()`. */
@@ -292,6 +292,8 @@ export class FakeVideoDecoder {
 
 	state: 'unconfigured' | 'configured' | 'closed' = 'unconfigured';
 	decodeQueueSize = 0;
+	/** Called after each output `deliver()` makes, as a real decoder's `dequeue` event fires. */
+	ondequeue: (() => void) | null = null;
 	configures = 0;
 	resets = 0;
 	flushes = 0;
@@ -352,6 +354,7 @@ export class FakeVideoDecoder {
 			const timestamp = this.#queued.shift()!;
 			this.decodeQueueSize--;
 			this.#output(new FakeVideoFrame(timestamp));
+			this.ondequeue?.();
 		}
 	}
 
