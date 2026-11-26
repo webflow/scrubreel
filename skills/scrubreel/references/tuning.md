@@ -6,7 +6,7 @@ scrubreel leaves little to taste. What it does leave is here, with what each set
 
 The section's height, less one screen, is the distance over which the reel plays. A sticky stage 100svh tall in a 300svh section plays the reel over two screens of scrolling.
 
-- Too short and frames are skipped: only the latest request is ever delivered, so a fast scroll over a short section shows a handful of frames. Longer reels want longer sections.
+- Too short and frames are skipped: a request is for one frame, and the frames between two requests are never shown, so a fast scroll over a short section shows a handful of frames. Longer reels want longer sections.
 - Too long and the page feels stuck.
 - The docs sites give a reel 190svh, and about 65svh more for each second it plays, so every reel moves at one pace ([`taste.md`](taste.md), rule 1). Start there.
 

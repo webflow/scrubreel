@@ -212,6 +212,28 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **A decoder that answers late still shows the frames it was asked for.** A
+  frame was delivered only if it answered the latest request, so a decoder
+  whose frames came out later than the next request had every one of them
+  overtaken: a page asking for the next frame every 33 ms, playing a reel by
+  its own clock, showed nothing while the requests kept coming. Android's
+  decoder holds a few frames, and a phone decoding a wide rung in software is
+  slower than the frame rate: on an Honor X6c the picture held for a third to
+  half a second, then jumped ahead. A frame asked for by an earlier request
+  than the latest, and a later one than the frame on show, is now shown as it
+  lands, in the order asked; one asked for before the frame on show never is,
+  and the frames a GOP walk passes through still aren't. A decoder that falls
+  behind is fed as it catches up, a chunk or two at a time, so it skips on to
+  the next keyframe as soon as the request is in a later GOP rather than
+  decode the rest of one it can no longer show in time, without a reset. And
+  the deferred drain waits for the feeding to stop: armed once by a burst of
+  requests, it flushed a decoder with frames still on their way every 50 ms
+  or so, and each flush sent the next request back to its keyframe. Measured
+  in headless Chrome, a 2736×1560 H.264 reel played at 30 fps through a
+  decoder modeled at 50 fps with its frames 100 ms late showed 1 frame in
+  11 s, and shows every frame, 3 behind; one modeled at 22 fps showed none,
+  and shows 21 a second. `FakeVideoDecoder` in `scrubreel/testing` calls
+  `ondequeue` after each output.
 - **A frame decoded for a reel just disposed is closed.** In worker mode, a
   frame the worker had posted before it read a reel's `dispose` reached the
   page with no reel left to take it, and was dropped unclosed: it pinned its

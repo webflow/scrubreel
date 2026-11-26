@@ -410,9 +410,16 @@ within one event-loop turn, with a warning. CSP needs `worker-src 'self'`.
 
 ## Behavior you should know
 
-- **A scrubber, not a player.** Only the latest request is delivered; fast
-  scrubbing skips frames by design. A backward step costs up to one GOP of
-  decodes; forward steps are nearly free. GOP is the latency knob.
+- **A scrubber, not a player.** A request is for one frame, and the frames
+  between two requests are never shown: fast scrubbing skips frames by design.
+  A backward step costs up to one GOP of decodes; forward steps are nearly
+  free. GOP is the latency knob.
+- **A decoder that answers late** (Android's, which holds a few frames; a
+  phone decoding a wide rung in software) still shows the frames it was asked
+  for, each as it lands, in the order asked, behind the requests by its
+  latency. One that falls behind is fed as it catches up, and skips on to the
+  next keyframe rather than decode the rest of a GOP it can no longer show in
+  time. Nothing is flushed while requests keep coming.
 - **Past the download watermark**, a request shows the furthest decodable
   frame and catches up as bytes land, except the first request deep in a
   reel, which re-aims the download at that frame's GOP once and holds the

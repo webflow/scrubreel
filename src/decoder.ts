@@ -47,6 +47,7 @@ export interface DecoderOptions {
 const MAX_QUEUE = 24;
 const MAX_REOPENS = 3;
 const DRAIN_DELAY_MS = 50;
+const PACE = 2;
 
 export class ReelDecoder {
 	readonly mode = 'main' as const;
@@ -80,6 +81,10 @@ export class ReelDecoder {
 	#indexByTimestamp = new Map<number, number>();
 	#flushing = false;
 	#drainTimer: ReturnType<typeof setTimeout> | null = null;
+	#asked = new Map<number, number>();
+	#asks = 0;
+	#shownAsk = -1;
+	#behind = false;
 	#disposed = false;
 	#reopens = 0;
 	#backwardSeek: BackwardSeek;
@@ -161,10 +166,11 @@ export class ReelDecoder {
 			output: (frame) => this.#onFrame(frame),
 			error: (error) => {
 				log(this.#logger, 'error', 'W14', this.#url, error);
-				this.#pending = null;
+				this.#settle();
 				this.#fed = null;
 			}
 		});
+		decoder.ondequeue = () => this.#paced();
 		decoder.configure(config);
 		this.#stats.configures++;
 		this.#decoder = decoder;
@@ -179,7 +185,7 @@ export class ReelDecoder {
 			return null;
 		}
 		this.#reopens++;
-		this.#pending = null;
+		this.#settle();
 		this.#fed = null;
 		this.#flushing = false;
 		return this.#openDecoder(config);
@@ -188,22 +194,46 @@ export class ReelDecoder {
 	#onFrame(frame: VideoFrame): void {
 		const index = this.#indexByTimestamp.get(frame.timestamp);
 
-		if (this.#disposed || index === undefined || index !== this.#pending) {
+		if (this.#disposed || index === undefined || !this.#wanted(index)) {
 			this.#stats.dropped++;
 			frame.close();
+			this.#paced();
 			return;
 		}
 
 		try {
 			this.#options.process(frame, index);
 			this.#displayed = index;
+			this.#shownAsk = this.#asked.get(index) ?? this.#asks;
 			this.#stats.displayed++;
 			this.#reopens = 0;
 		} finally {
-			this.#pending = null;
+			if (index === this.#pending) this.#settle();
+			else this.#prune();
 			frame.close();
 		}
+		this.#paced();
 		for (const fn of [...this.#shownListeners]) fn(index);
+	}
+
+	#wanted(index: number): boolean {
+		const pending = this.#pending;
+		if (pending === null) return false;
+		if (index === pending) return true;
+		const ask = this.#asked.get(index);
+		return ask !== undefined && ask > this.#shownAsk;
+	}
+
+	#prune(): void {
+		for (const [index, ask] of this.#asked) {
+			if (ask <= this.#shownAsk) this.#asked.delete(index);
+		}
+	}
+
+	#settle(): void {
+		this.#pending = null;
+		this.#behind = false;
+		this.#asked.clear();
 	}
 
 	#onBytesAdvanced(): void {
@@ -288,11 +318,20 @@ export class ReelDecoder {
 		if (effective !== target && this.#displayed !== null && this.#hold()) return;
 		if (effective === this.#pending) return;
 		if (effective === this.#displayed) {
-			this.#pending = null;
+			this.#settle();
 			return;
 		}
 
 		this.#pending = effective;
+		this.#asked.set(effective, ++this.#asks);
+		this.#feed();
+	}
+
+	#feed(): void {
+		const decoder = this.#decoder;
+		const effective = this.#pending;
+		this.#behind = false;
+		if (!decoder || effective === null || this.#disposed) return;
 
 		const keyIndex = this.#lastKeyAtOrBefore(effective);
 		if (keyIndex < 0) return;
@@ -301,17 +340,23 @@ export class ReelDecoder {
 		const configured = decoder.state === 'configured';
 		const backlog = decoder.decodeQueueSize;
 
-		if (
-			configured &&
-			fed !== null &&
-			effective > fed &&
-			backlog < MAX_QUEUE &&
-			this.#resident(keyIndex > fed ? keyIndex : fed + 1, effective)
-		) {
-			const from = keyIndex > fed ? keyIndex : fed + 1;
-			this.#decodeRange(from, effective);
-			this.#scheduleDrain();
-			return;
+		if (configured && fed !== null && effective > fed && backlog < MAX_QUEUE) {
+			let from = keyIndex > fed ? keyIndex : fed + 1;
+			if (this.#resident(from, effective)) {
+				for (;;) {
+					const room = PACE - decoder.decodeQueueSize;
+					if (room <= 0) {
+						this.#behind = true;
+						break;
+					}
+					const to = Math.min(effective, from + room - 1);
+					this.#decodeRange(from, to);
+					if (to >= effective || this.#fed !== to) break;
+					from = to + 1;
+				}
+				this.#scheduleDrain();
+				return;
+			}
 		}
 
 		const abandon = this.#backwardSeek === 'reset' ? backlog > 0 : backlog >= MAX_QUEUE;
@@ -325,12 +370,19 @@ export class ReelDecoder {
 		this.#scheduleDrain();
 	}
 
+	#paced(): void {
+		const decoder = this.#decoder;
+		if (!this.#behind || !decoder || this.#disposed || decoder.state !== 'configured') return;
+		if (decoder.decodeQueueSize < PACE) this.#feed();
+	}
+
 	setBackwardSeek(mode: BackwardSeek): void {
 		this.#backwardSeek = mode;
 	}
 
 	#scheduleDrain(): void {
-		if (this.#drainTimer !== null || this.#disposed) return;
+		if (this.#disposed) return;
+		if (this.#drainTimer !== null) clearTimeout(this.#drainTimer);
 		this.#drainTimer = setTimeout(() => {
 			this.#drainTimer = null;
 			this.#drainIfStalled();
@@ -342,7 +394,8 @@ export class ReelDecoder {
 		if (!decoder || this.#disposed || this.#flushing) return;
 		if (decoder.state !== 'configured') return;
 		if (this.#pending === null) return;
-		if (decoder.decodeQueueSize > 0) {
+		this.#paced();
+		if (this.#behind || decoder.decodeQueueSize > 0) {
 			this.#scheduleDrain();
 			return;
 		}
@@ -381,7 +434,7 @@ export class ReelDecoder {
 		} catch (error) {
 			log(this.#logger, 'warn', 'W7', this.#url, error);
 			this.#fed = null;
-			this.#pending = null;
+			this.#settle();
 		}
 	}
 
@@ -450,6 +503,7 @@ export class ReelDecoder {
 
 	invalidate(): void {
 		this.#displayed = null;
+		this.#shownAsk = -1;
 	}
 
 	inspect(): Promise<ReelDiagnostics> {
@@ -477,7 +531,7 @@ export class ReelDecoder {
 		this.#config = null;
 		this.#samples = [];
 		this.#indexByTimestamp.clear();
-		this.#pending = null;
+		this.#settle();
 		this.#deferred = null;
 		this.#fed = null;
 		this.#islandFrom = -1;
@@ -503,7 +557,10 @@ export interface ReelDiagnostics {
 	displayed: number | null;
 	/** The last request, clamped to the frame grid. null before any request. */
 	requested: number | null;
-	/** The frame a decode is outstanding for. null once it is delivered. */
+	/**
+	 * The frame last requested and not yet delivered: being decoded, or waiting for a decoder
+	 * that is behind to take it. null once it is delivered.
+	 */
 	pending: number | null;
 	/** A requested frame whose bytes have not landed. It is re-issued as they land. */
 	deferred: number | null;
@@ -543,7 +600,8 @@ export interface ReelDiagnostics {
 	backwardSeek: BackwardSeek;
 	/**
 	 * Counts since the decoder was created: `VideoDecoder` configures, chunks fed, outputs not
-	 * delivered (the frames a GOP walk passes through, and superseded targets), frames delivered.
+	 * delivered (the frames a GOP walk passes through, and requests a later one has overtaken on
+	 * screen), frames delivered.
 	 */
 	stats: { configures: number; decodes: number; dropped: number; displayed: number };
 }

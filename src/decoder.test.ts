@@ -135,21 +135,85 @@ describe('seeking', () => {
 		expect(decoder.configures).toBe(1);
 		expect(decoder.fed.map((f) => f.timestamp / 41708)).toEqual([4, 5, 0, 1, 2]);
 		decoder.deliver();
-		expect(frames).toEqual([2]);
-		// 4 and 5 now reach the output and are dropped alongside 0 and 1.
-		expect(af.diagnostics.stats.dropped).toBe(4);
+		// 5, asked for first, lands with nothing on show and is shown on the way to 2. The frames
+		// the two walks pass through (4, then 0 and 1) are dropped.
+		expect(frames).toEqual([5, 2]);
+		expect(af.diagnostics.stats.dropped).toBe(3);
 	});
 
-	it('superseded outputs are dropped, never displayed', async () => {
+	it('a target overtaken by a newer request is shown as it lands, on the way to the newer one', async () => {
 		FakeVideoDecoder.mode = 'queue';
 		const { af, decoder, frames } = await armed();
-		af.setFrame(5);
-		af.setFrame(9); // key 8: feeds 8,9 on top
-		decoder.deliver(2); // 4,5, stale
+		af.setFrame(5); // feeds 4,5
+		af.setFrame(9); // two chunks queued already: 9 waits for the decoder
+		expect(decoder.fed.map((f) => f.timestamp / 41708)).toEqual([4, 5]);
+		decoder.deliver(2); // 4 passed through and dropped; 5 asked for, and on the way to 9
+		expect(frames).toEqual([5]);
+		expect(decoder.fed.map((f) => f.timestamp / 41708)).toEqual([4, 5, 8, 9]);
+		decoder.deliver(); // 8 passed through, 9 lands
+		expect(frames).toEqual([5, 9]);
+		expect(af.diagnostics.stats.dropped).toBe(2);
+	});
+
+	it('a decoder behind the requests shows each frame asked for as it lands', async () => {
+		FakeVideoDecoder.mode = 'queue';
+		const { af, decoder, frames } = await armed();
+		// Played: each frame asked for in turn, faster than the decoder answers.
+		for (const index of [0, 1, 2, 3]) af.setFrame(index);
 		expect(frames).toEqual([]);
-		decoder.deliver(); // 8 stale, 9 lands
-		expect(frames).toEqual([9]);
-		expect(af.diagnostics.stats.dropped).toBe(3);
+		decoder.deliver();
+		expect(frames).toEqual([0, 1, 2, 3]);
+		expect(af.diagnostics.stats.dropped).toBe(0);
+		expect(decoder.resets).toBe(0);
+	});
+
+	it('falling behind, it skips on to the next keyframe rather than decode the rest of a GOP', async () => {
+		FakeVideoDecoder.mode = 'queue';
+		const { af, decoder, frames } = await armed(); // keys at 0,4,8
+		for (const index of [0, 1, 2, 3, 4, 5]) af.setFrame(index);
+		// It took 0 and 1; the rest waited for it to catch up.
+		expect(decoder.fed.map((f) => f.timestamp / 41708)).toEqual([0, 1]);
+		decoder.deliver();
+		// Caught up, it went on from 4, the keyframe of the frame asked for last: 2 and 3 were never decoded.
+		expect(decoder.fed.map((f) => f.timestamp / 41708)).toEqual([0, 1, 4, 5]);
+		expect(frames).toEqual([0, 1, 4, 5]);
+		expect(decoder.resets).toBe(0);
+		expect(decoder.configures).toBe(1);
+	});
+
+	it('turned back while behind, it shows what it was asked for in the order asked', async () => {
+		FakeVideoDecoder.mode = 'queue';
+		const { af, decoder, frames } = await armed();
+		af.setFrame(4);
+		decoder.deliver();
+		expect(frames).toEqual([4]);
+		for (const index of [5, 6, 7]) af.setFrame(index); // 5 and 6 fed, 7 waits
+		af.setFrame(3); // back: the key range on top, and 7 is never fed
+		expect(decoder.fed.map((f) => f.timestamp / 41708)).toEqual([4, 5, 6, 0, 1, 2, 3]);
+		decoder.deliver();
+		expect(frames).toEqual([4, 5, 6, 3]);
+	});
+
+	it('played round a loop, it shows the frames after the wrap as they land', async () => {
+		FakeVideoDecoder.mode = 'queue';
+		const { af, decoder, frames } = await armed(); // 12 frames, keys at 0,4,8
+		af.setFrame(9);
+		decoder.deliver();
+		for (const index of [10, 11, 0, 1, 2]) af.setFrame(index);
+		decoder.deliver();
+		expect(frames).toEqual([9, 10, 11, 0, 1, 2]);
+	});
+
+	it('never shows a frame asked for before the one on show', async () => {
+		FakeVideoDecoder.mode = 'queue';
+		const { af, decoder, frames } = await armed(); // keys at 0,4,8
+		af.setFrame(9); // feeds 8,9
+		af.setFrame(5); // back: 4,5 on top
+		af.setFrame(10); // on again: waits, then 8,9,10 from the key
+		decoder.deliver();
+		// 9 comes round a second time on the way to 10, but it was asked for before 5: dropped.
+		expect(decoder.fed.map((f) => f.timestamp / 41708)).toEqual([8, 9, 4, 5, 8, 9, 10]);
+		expect(frames).toEqual([9, 5, 10]);
 	});
 
 	it('a request for the frame on show cancels the one still pending', async () => {
@@ -197,6 +261,22 @@ describe('the deferred drain (A9)', () => {
 		expect(frames).toEqual([5]);
 		await vi.advanceTimersByTimeAsync(120);
 		expect(decoder.flushes).toBe(0); // nothing pending once delivered
+	});
+
+	it('waits for the feeding to stop, so a reel played frame by frame keeps its stream position', async () => {
+		FakeVideoDecoder.mode = 'hold';
+		const { af, decoder } = await armed();
+		af.setFrame(0);
+		await vi.advanceTimersByTimeAsync(30);
+		af.setFrame(1);
+		await vi.advanceTimersByTimeAsync(30);
+		af.setFrame(2);
+		await vi.advanceTimersByTimeAsync(30);
+		expect(decoder.flushes).toBe(0); // 90 ms in, but fed 30 ms ago
+		expect(decoder.fed.map((f) => f.timestamp / 41708)).toEqual([0, 1, 2]);
+		await vi.advanceTimersByTimeAsync(30);
+		expect(decoder.flushes).toBe(1);
+		expect(af.shownFrame).toBe(2);
 	});
 
 	it('a flush clears the fed position so the next request takes the key path', async () => {

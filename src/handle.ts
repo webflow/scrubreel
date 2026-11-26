@@ -7,8 +7,10 @@ import { WorkerLostError } from './session';
 export interface ReelOptions {
 	/**
 	 * The frame consumer. Called once per delivered frame with the frame that
-	 * answers the LATEST request. Intermediate frames of a GOP walk are decoded
-	 * but never delivered.
+	 * answers the LATEST request, or, where the decoder answers late, an earlier
+	 * request's frame as it lands: in the order they were asked for, never one
+	 * asked for before the frame last delivered. Intermediate frames of a GOP
+	 * walk are decoded but never delivered.
 	 *
 	 * CONTRACT: consume synchronously, never retain. The frame is closed the
 	 * instant this returns, even if it throws. Draw it (`drawImage`), upload it
