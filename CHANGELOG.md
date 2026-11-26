@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-26
+
 ### Changed
 
 - The package is published to npm as `@webflow/scrubreel`, in place of an install from a release

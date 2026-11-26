@@ -4,7 +4,7 @@ description: Scroll-scrubbed video with scrubreel. Covers encoding .reel files a
 license: MIT
 metadata:
   library: scrubreel
-  library-version: '0.1.1'
+  library-version: '0.1.2'
 ---
 
 # scrubreel
