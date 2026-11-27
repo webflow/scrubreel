@@ -4,7 +4,9 @@ Every warning the library logs and every error it throws starts with a code.
 A console line reads `[scrubreel] W3 <values> https://skyline.webflow.io/scrubreel/messages#w3`.
 A thrown error's message reads `scrubreel E5 <values> https://skyline.webflow.io/scrubreel/messages#e5`.
 The values locate the problem: a URL, a status, a selector. A custom `logger`
-gets the code first, then the values.
+gets the code first, then the values. An error is a `ReelError`, whose `code`
+and `values` hold the same code and values as text, also when it comes from
+the decode worker: test `error.code === 'E5'` rather than read the message.
 
 A code keeps its meaning across releases. A retired code is not reused.
 
@@ -106,6 +108,29 @@ downloads the reels behind it meanwhile. The reel still opens when it is
 approached, so a file that is missing or refused fails there too (`W6`).
 Check the URL and, for another origin, its CORS. Logged once per URL.
 
+### W16
+
+`W16 <id> <url> <codec>`. The decoder refused the picked rung's own
+configuration (`E5`), although the codec probe said this browser decodes
+`<codec>`. The usual cause is a level or a size past what the decoder
+supports. `Scrubreel` and `<scrub-reel>` pick the reel again without that
+codec. If no rung is left, the reel does not open and its poster stays.
+
+### W17
+
+`W17 <url> <reason>`. The host answered the header's suffix Range request with
+another span, so the header was asked for again from the explicit offset that
+the answer's size gives. The reel still loads progressively, at one more
+request per reel. The reason is `R9`, with the span the host sent. `vite dev`
+and `vite preview` do this without `scrubreelRangePlugin()`. Logged once per
+host.
+
+### W18
+
+`W18 <url> <error>`. `keepFrames` is set, but this browser could not copy a
+decoded frame, so the reel keeps none and decodes every backward step. A copy
+needs `OffscreenCanvas` with a 2D context, and a `VideoFrame` made from it.
+
 ## Info
 
 Logged only to a `logger` that has `info`.
@@ -149,7 +174,9 @@ call `shutdown()` before it.
 
 `E5 <codec>`. No decoder configuration for the reel's codec is supported here.
 The reel fails and its poster stays. Open a rung this browser decodes, as
-`pickReel` does, or encode an h264 rung.
+`pickReel` does, or encode an h264 rung. `Scrubreel` and `<scrub-reel>` pick
+again without that codec (`W16`). After `openReel`, the `ReelError` names the
+codec in `values[0]`.
 
 ### E6
 
@@ -280,12 +307,13 @@ event carries it.
 
 ### E34
 
-`E34 <reason>`. The decode worker is unavailable or gone: a `WorkerLostError`.
+`E34 <reason>`. The decode worker is unavailable or gone: a `WorkerLostError`,
+which is a `ReelError` too.
 The reason is `E4`, one of `R10` to `R13`, or the worker's own error.
 
 ## Reasons
 
-The values that `W1`, `W2`, `W3`, `W4` and `E34` carry.
+The values that `W1`, `W2`, `W3`, `W4`, `W17` and `E34` carry.
 
 ### R1
 
@@ -313,7 +341,10 @@ header.
 ### R6
 
 `R6 <content-length> <size>`. The body's Content-Length is not the file's size,
-as when a host compresses the file. Serve `.reel` files uncompressed.
+as when a host compresses the file. A body on the page's own origin is asked
+for with `Range: bytes=0-`, which the browser asks for uncompressed. So here
+the host is on another origin, or it compresses a ranged answer too. Serve
+`.reel` files uncompressed.
 
 ### R7
 
@@ -327,7 +358,9 @@ has to expose it (`Access-Control-Expose-Headers: content-range`).
 ### R9
 
 `R9 <bytes> <content-range>`. The request for the last `<bytes>` bytes was
-answered with another span, not the end of the file.
+answered with another span, not the end of the file. The header is asked for
+again from the offset the answer's size gives (`W17`). A `W3` or `W4` carries
+`R9` only when that second ask fails too.
 
 ### R10
 

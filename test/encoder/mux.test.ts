@@ -1,13 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseHeader, sampleView } from '../../src/container';
+import { portraitRegions } from '../../src/encoder/encode';
 import {
+	checkRegions,
 	encodeArgs,
 	keyframeArgs,
 	mp4ToReel,
 	pinnedRange,
+	roiFilters,
 	scaleRange,
-	stackedAlphaFilter
+	stackedAlphaFilter,
+	type RegionOfInterest
 } from '../../src/encoder/mux';
 import { portraitFilter } from '../../src/encoder/posters';
 
@@ -114,6 +118,68 @@ describe('markers and alpha', () => {
 				alpha: 'stacked'
 			})
 		).toContain(filter);
+	});
+});
+
+describe('regions of interest', () => {
+	const roi: RegionOfInterest[] = [{ x: 0.25, y: 0.1, w: 0.5, h: 0.4, q: -0.3 }];
+	const filterFor = (codec: 'h264' | 'h265' | 'av1', alpha?: 'stacked') => {
+		const args = encodeArgs('in.mp4', 'out.mp4', {
+			maxWidth: 960,
+			codec,
+			gop: 8,
+			crf: 26,
+			range: 'tv',
+			alpha,
+			roi
+		});
+		return args[args.indexOf('-vf') + 1];
+	};
+
+	it('adds an addroi after the scale, in fractions of the frame, for h264 and h265 only', () => {
+		const region = 'addroi=x=iw*0.25:y=ih*0.1:w=iw*0.5:h=ih*0.4:qoffset=-0.3';
+		expect(filterFor('h264')).toBe(`scale='min(960,iw)':-2:in_range=tv:out_range=tv,${region}`);
+		expect(filterFor('h265')).toMatch(new RegExp(`,${region.replace(/[*.]/g, '\\$&')}$`));
+		// SVT-AV1 ignores the side data, so the AV1 command carries none.
+		expect(filterFor('av1')).not.toContain('addroi');
+	});
+
+	it('marks a stacked frame twice, on the color half and on the matte half', () => {
+		expect(roiFilters([{ x: 0, y: 0.2, w: 1, h: 0.4, q: -0.5 }], 'stacked')).toBe(
+			'addroi=x=iw*0:y=ih*0.1:w=iw*1:h=ih*0.2:qoffset=-0.5,' +
+				'addroi=x=iw*0:y=ih*0.6:w=iw*1:h=ih*0.2:qoffset=-0.5'
+		);
+		expect(filterFor('h264', 'stacked')).toMatch(/vstack,addroi=.*,addroi=/);
+	});
+
+	it('refuses a region outside the frame, an empty one, and a q past ±1', () => {
+		expect(() => checkRegions([{ x: 0.6, y: 0, w: 0.5, h: 1, q: 0 }])).toThrow(/fractions/);
+		expect(() => checkRegions([{ x: 0, y: 0, w: 0, h: 1, q: 0 }])).toThrow(/fractions/);
+		expect(() => checkRegions([{ x: 0, y: 0, w: 1, h: 1, q: -2 }])).toThrow(/q is from -1 to 1/);
+		expect(() => checkRegions([{ x: 0, y: 0, w: 1, h: 1, q: 1 }])).not.toThrow();
+	});
+
+	it('moves a region into the portrait crop, and drops one the crop leaves out', () => {
+		// 1920×1080 cut to 540×960 keeps the middle 0.3164 of the width.
+		const [kept, ...rest] = portraitRegions(
+			[
+				{ x: 0.4, y: 0.2, w: 0.2, h: 0.5, q: -0.4 },
+				{ x: 0, y: 0, w: 0.2, h: 1, q: -0.4 }
+			],
+			1920,
+			1080,
+			{ width: 540, height: 960 }
+		);
+		expect(rest).toEqual([]);
+		expect(kept.x).toBeCloseTo(0.18395, 4);
+		expect(kept.x + kept.w).toBeCloseTo(0.81605, 4);
+		expect([kept.y, kept.h, kept.q]).toEqual([0.2, 0.5, -0.4]);
+		// A region wider than the crop is clipped to it.
+		const [all] = portraitRegions([{ x: 0, y: 0, w: 1, h: 1, q: 0.1 }], 1920, 1080, {
+			width: 540,
+			height: 960
+		});
+		expect([all.x, all.w]).toEqual([0, 1]);
 	});
 });
 

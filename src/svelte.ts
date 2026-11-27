@@ -7,8 +7,8 @@ import type { ReelSession } from './session';
 import { createCanvasSink, type CanvasFit, type CanvasSink } from './sink';
 
 /**
- * Of the inherited `ReelOptions`, only `hardwareAcceleration` and `backwardSeek` are used, and
- * only when the action opens `url` itself.
+ * Of the inherited `ReelOptions`, only `hardwareAcceleration`, `backwardSeek` and `keepFrames`
+ * are used, and only when the action opens `url` itself.
  */
 export interface ScrubReelParams extends Omit<ReelOptions, 'onFrame' | 'initialProgress'> {
 	/**
@@ -45,7 +45,8 @@ export interface ScrubReelAction {
 /**
  * A Svelte action for a `<canvas>`: `<canvas use:scrubReel={{ url, progress }}>`. It opens the
  * reel, draws to the canvas and follows `progress` through updates. A changed
- * `hardwareAcceleration`, `backwardSeek`, `onReady` or `onError` applies from the next re-open.
+ * `hardwareAcceleration`, `backwardSeek`, `keepFrames`, `onReady` or `onError` applies from the
+ * next re-open.
  * Size the canvas with CSS: its `width` and `height` are set from its CSS box, and an unstyled
  * canvas grows without limit on a dense screen.
  */
@@ -74,8 +75,17 @@ export function scrubReel(node: HTMLCanvasElement, params: ScrubReelParams): Scr
 
 	const open = () => {
 		close();
-		const { url, fit, session, onReady, onError, progress, hardwareAcceleration, backwardSeek } =
-			current;
+		const {
+			url,
+			fit,
+			session,
+			onReady,
+			onError,
+			progress,
+			hardwareAcceleration,
+			backwardSeek,
+			keepFrames
+		} = current;
 		const footing = poolFrom(current);
 		sink = createCanvasSink(node, { fit });
 
@@ -114,7 +124,8 @@ export function scrubReel(node: HTMLCanvasElement, params: ScrubReelParams): Scr
 			onFrame: sink.onFrame,
 			initialProgress: progress ?? 0,
 			hardwareAcceleration,
-			backwardSeek
+			backwardSeek,
+			keepFrames
 		});
 		reel = opened;
 		observer = new ResizeObserver(() => {

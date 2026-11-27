@@ -73,6 +73,31 @@ describe('parseCli', () => {
 		expect(unset.options.alignKeyframes).toBeUndefined();
 	});
 
+	it('takes --roi, repeated, as fractions of the frame and a quantizer offset', async () => {
+		const parsed = await parseCli([
+			'encode',
+			'a=a.mp4',
+			'--out',
+			'x',
+			'--roi',
+			'0.25,0.1,0.5,0.4,-0.3',
+			'--roi',
+			'0, 0, 1, 0.2, 0.2'
+		]);
+		expect(parsed.command === 'encode' && parsed.options.roi).toEqual([
+			{ x: 0.25, y: 0.1, w: 0.5, h: 0.4, q: -0.3 },
+			{ x: 0, y: 0, w: 1, h: 0.2, q: 0.2 }
+		]);
+		const mux = await parseCli(['mux', 'in.mp4', 'out.reel', '--roi', '0,0,0.5,1,-1']);
+		expect(mux.command === 'mux' && mux.roi).toEqual([{ x: 0, y: 0, w: 0.5, h: 1, q: -1 }]);
+		await expect(parseCli(['encode', 'a=a.mp4', '--out', 'x', '--roi', '1,2,3'])).rejects.toThrow(
+			/--roi expects x,y,w,h,q/
+		);
+		await expect(
+			parseCli(['encode', 'a=a.mp4', '--out', 'x', '--roi', '0.8,0,0.5,1,0'])
+		).rejects.toThrow(/fractions of the frame/);
+	});
+
 	it('rejects malformed arguments loudly', async () => {
 		await expect(parseCli(['encode', 'a.mp4', '--out', 'x'])).rejects.toThrow(/<id>=<source>/);
 		await expect(parseCli(['encode', 'a=a.mp4'])).rejects.toThrow(/--out/);

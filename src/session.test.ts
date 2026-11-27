@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { configure, createSession, memoryStore, openReel, session, shutdown } from './index';
 import type { FromWorker, ToWorker } from './protocol';
+import { ReelError } from './log';
 import { ReelSession, WorkerLostError } from './session';
 import {
 	fakeReel,
@@ -14,6 +15,7 @@ import {
 	FakeVideoFrame,
 	installFakeWebCodecs,
 	mountReel,
+	rangeServer,
 	settle,
 	FAKE_FRAME_US,
 	type FakeReel
@@ -215,6 +217,8 @@ describe('worker handshake', () => {
 		const s = createSession({ logger: null, mode: 'worker' });
 		const reel = s.open(nextUrl(), { onFrame: () => {} });
 		await expect(reel.ready).rejects.toBeInstanceOf(WorkerLostError);
+		await expect(reel.ready).rejects.toBeInstanceOf(ReelError);
+		await expect(reel.ready).rejects.toMatchObject({ code: 'E34' });
 		s.dispose();
 	});
 
@@ -252,6 +256,33 @@ async function workerReel(file = fakeReel({ frameCount: 12, gop: 4 })) {
 }
 
 describe('worker mode', () => {
+	it("rejects ready with the worker's ReelError, code and values kept", async () => {
+		const s = createSession({ logger: null });
+		const reel = s.open(nextUrl(), { onFrame: () => {} });
+		await settle(20);
+		const w = worker();
+		const { id } = w.find('create')[0];
+		const sent = new ReelError('E5', ['avc1.42c033']);
+		w.emit({ t: 'ready-error', id, message: sent.message, code: 'E5', values: ['avc1.42c033'] });
+		const error = await reel.ready.catch((e: unknown) => e);
+		expect(error).toBeInstanceOf(ReelError);
+		expect(error).toMatchObject({ code: 'E5', values: ['avc1.42c033'], message: sent.message });
+		expect(reel.state).toBe('failed');
+		s.dispose();
+	});
+
+	it('rejects ready with a plain Error for an error the library did not raise', async () => {
+		const s = createSession({ logger: null });
+		const reel = s.open(nextUrl(), { onFrame: () => {} });
+		await settle(20);
+		const w = worker();
+		w.emit({ t: 'ready-error', id: w.find('create')[0].id, message: 'Failed to fetch' });
+		const error = await reel.ready.catch((e: unknown) => e);
+		expect(error).not.toBeInstanceOf(ReelError);
+		expect((error as Error).message).toBe('Failed to fetch');
+		s.dispose();
+	});
+
 	it('drives the remote and consumes transferred frames', async () => {
 		const { s, reel, frames, w, id } = await workerReel();
 		expect(reel.mode).toBe('worker');
@@ -270,7 +301,7 @@ describe('worker mode', () => {
 			id,
 			index: 2,
 			frame: frame as unknown as VideoFrame,
-			stats: { configures: 1, decodes: 3, dropped: 0, displayed: 1 }
+			stats: { configures: 1, decodes: 3, dropped: 0, displayed: 1, reused: 0 }
 		});
 		expect(frames).toEqual([2]);
 		expect(frame.closed).toBe(true);
@@ -302,7 +333,7 @@ describe('worker mode', () => {
 			id,
 			index: 2,
 			frame: frame as unknown as VideoFrame,
-			stats: { configures: 1, decodes: 3, dropped: 0, displayed: 1 }
+			stats: { configures: 1, decodes: 3, dropped: 0, displayed: 1, reused: 0 }
 		});
 		expect(frame.closed).toBe(true);
 		expect(frames).toEqual([]);
@@ -399,9 +430,20 @@ describe('worker mode', () => {
 });
 
 /** A handoff over a fake file: the body and a correct suffix tail. */
-function handoffFor(file: FakeReel, url: string, { tailOk = true } = {}) {
+function handoffFor(file: FakeReel, url: string, { tailOk = true, tailHead = false } = {}) {
 	const size = file.bytes.byteLength;
 	const take = Math.min(65536, size);
+	if (tailHead) {
+		// sirv's answer to bytes=-65536: the first 65536 bytes, as a 206.
+		const head = Promise.resolve(
+			new Response(new Uint8Array(file.bytes.subarray(0, take)), {
+				status: 206,
+				headers: { 'content-range': `bytes 0-${take - 1}/${size}` }
+			})
+		);
+		const body = Promise.resolve(new Response(new Uint8Array(file.bytes), { status: 200 }));
+		return { handoff: { url, body, tail: head, abort: () => {} }, aborted: false };
+	}
 	const body = Promise.resolve(
 		new Response(new Uint8Array(file.bytes), {
 			status: 200,
@@ -497,6 +539,51 @@ describe('handoff', () => {
 		for (const p of w.posted) {
 			if (p.msg.t === 'pump-chunk') expect(p.transfer).toEqual([p.msg.buffer]);
 		}
+		s.dispose();
+	});
+
+	it('passes a misparsed tail to the worker with its size and reason, for a second ask', async () => {
+		const s = createSession({ logger: null, handoffs: 'manual' });
+		const url = nextUrl();
+		const file = fakeReel({ frameCount: 20, frameLen: 5000 });
+		const size = file.bytes.byteLength;
+		const { handoff } = handoffFor(file, url, { tailHead: true });
+		await s.adoptHandoff(handoff, url);
+		await settle(40);
+		expect(worker().find('pump-tail')[0]).toMatchObject({
+			status: 206,
+			total: size,
+			buffer: null,
+			why: `R9 65536 bytes 0-65535/${size}`
+		});
+		s.dispose();
+	});
+
+	it('asks again on the main thread for a tail the host answered with the head', async () => {
+		const file = fakeReel({ frameCount: 20, frameLen: 5000 });
+		const size = file.bytes.byteLength;
+		const server = rangeServer(file, { auto: true });
+		const asked: Array<string | null> = [];
+		const fetchFn = ((input: RequestInfo | URL, init?: RequestInit) => {
+			asked.push((init?.headers as Record<string, string> | undefined)?.Range ?? null);
+			return server.fetchFn(input, init);
+		}) as typeof fetch;
+		const warn = vi.fn();
+		const s = createSession({
+			mode: 'main',
+			logger: { warn },
+			handoffs: 'manual',
+			fetch: fetchFn,
+			persist: false
+		});
+		const url = nextUrl();
+		const { handoff } = handoffFor(file, url, { tailHead: true });
+		await s.adoptHandoff(handoff, url);
+		const reel = s.open(url, { onFrame: () => {} });
+		await reel.ready;
+		await settle(40);
+		expect(asked).toEqual([`bytes=${size - 65536}-`]);
+		expect(warn).toHaveBeenCalledWith('W17', url, `R9 65536 bytes 0-65535/${size}`);
 		s.dispose();
 	});
 

@@ -51,6 +51,7 @@ When you remove a comment that explains why, put the why here.
   a fresh `openReel` opened past the same marker does.
 - `update`: the first call turns the built-in measurement off for good, because two things
   writing distances would fight every frame.
+- `#repick` (`W16`): a decoder that refuses the picked rung's config (`E5`) after the probe passed. The probe asks about one codec string per codec (`CODEC_PROBES`), and a rung's own string can declare a level, a size or a profile the decoder lacks. The pool marks the reel failed (`fail`); the reel is removed and added again from a pick without that codec. `refused` keeps every codec refused so far, so a second refusal moves on rather than back. Only `E5`: another failure would repeat on another rung.
 
 ## src/pool.ts
 
@@ -249,6 +250,8 @@ When you remove a comment that explains why, put the why here.
 - `#run`, `closeIterator(stream)`: cancels anything abandoned mid-flight; a stream that ended on its own is already closed and `return()` on it is a no-op.
 - `#run`, the "stalled filling" throw: a fill that delivered nothing and was not interrupted cannot be usefully retried. Without this the loop would ask for the same gap forever against a server that will not serve it.
 - `#run`, `fill.optional`: a seek is an optimization and must never be the reason a reel fails: drop it and let the next turn ask for the ordinary gap.
+- `#run`, `#askAgain`: the second ask for a tail the host answered with another span (`R9`): sirv's answer to `bytes=-N`, which `vite dev` and `vite preview` serve with. The answer's Content-Range still gives the size, so the tail's explicit offset is known, and `followUpRange` asks for it. It runs inside the tail's own async step, so a host that answers well pays no extra promise turn. One more `.then` in the tail chain put the header behind the body in tests that count microtask turns (`settle`), and in a browser that is the same race. A second ask that fails too leaves the `R9` for `W3`.
+- `#run`, `short`: a `206` body that ends before the file does (a host that caps an open-ended range) is not the whole file. Wait for the tail's verdict and fill the rest by range, rather than look for a header in a buffer that does not hold one. `ReelBody.total`, the Content-Range total of a `206` from byte 0, also stands in for the Content-Length the cap made short.
 - `#run`, `#restream`: a range refused for a span actually owed. The body was let go for a seek that has come to nothing, so fall all the way back to the plain whole-file download, once, and from byte 0, because a host that will not serve this range will not serve a smarter one. Re-writing bytes already resident is free; they are the same bytes.
 - `#run`, whole-file path, `buffer`: the trailer is read from the end of the buffer, so its length must be exact [hence the `slice` when the allocation is larger than the body].
 - `#run`, whole-file path, `#ranges.add(0, written)`: nothing partial ever escapes this path, since the whole file is here before the header is published, so residency is the whole file at once.
@@ -268,7 +271,7 @@ When you remove a comment that explains why, put the why here.
 ### Responses
 
 - `responseBody`: no streamable body (some proxies, very old engines) is delivered as one chunk.
-- `responseTail`: a 200 means the server ignored the Range header and is sending the whole file: cancel it immediately rather than read a duplicate download, and report unusable. A 206's span must start exactly at `total - suffixBytes`, 0 for a file smaller than the suffix.
+- `responseTail`: a 200 means the server ignored the Range header and is sending the whole file: cancel it immediately rather than read a duplicate download, and report unusable. A 206's span must start exactly at `total - suffixBytes`, 0 for a file smaller than the suffix. A 206 with the wrong span still reports its total: the second ask starts from it.
 - `rangeStreamFrom`: the seek and gap-fill counterpart of `rangeFrom`, which buffers its whole answer. Verified the same way: a server that answers with the wrong span, or ignores the range and sends the whole file, gets null rather than having its bytes written at an offset they do not belong at.
 - `ReelBody`, `ReelTail` [internal, but they appear in `scrubreel/testing` signatures]: `ReelBody.contentLength` is from the Content-Length header, null when unknown (chunked, proxies). `ReelTail.total` is the total size of the file per Content-Range, null when not stated. `ReelTail.bytes` is the file's last `bytes.length` bytes, or null when unusable.
 
@@ -310,11 +313,14 @@ Nothing to carry over. The module header's content moved onto `ReelStore`, and t
 
 ## src/http.ts
 
-Unchanged.
+- `sameOrigin`, `bodyInit`: a body on the page's own origin is asked for with `Range: bytes=0-`. A browser asks for a ranged answer uncompressed: Chromium 152 sent `Accept-Encoding: gzip, deflate, br, zstd` without the header and `identity` with it. So a host that compresses plain answers (GitHub Pages, for octet-stream) sends a body whose Content-Length is the file's size, and the progressive path holds. Same origin only: Chromium sends no preflight for a cross-origin `bytes=0-`, a simple range, but Safari and Firefox were not checked, and a failed preflight would turn a whole-file fallback into a reel that does not open. A `blob:` worker resolves no relative URL and a `file:` page has a `null` origin, so both ask plainly.
+- `bodyInit`, and `startReelHandoff`'s own copy: the handoff's body is the same request, but the handoff is inlined into every page, so it carries a shorter check of its own. Importing `http.ts` added 211 bytes and the copy adds 109, which keeps it under the 4 KB the README gives.
 
 ## src/log.ts
 
 - Codes: every runtime message is a code plus the values that locate the problem, and `docs/messages.md` holds the prose. The prose cost about 1.2 KB gzip across the main bundle and the worker. `consoleLogger` appends the link, so the base URL ships once. The Node encoder keeps its prose: it never reaches a page.
+- `ReelError`, `toWire`, `fromWire`: an error crosses the worker as its message, code and values, and is built again as a `ReelError` on the main thread, so `instanceof` and `code` work in both modes. An error the library did not raise (a fetch `TypeError`) crosses as its message alone and stays a plain `Error`. `values` are the text `message` joins, so a rebuilt error's message matches the worker's. `WireError` is `@internal`, so `stripInternal` drops it from `log.d.ts`; `protocol.ts` declares its own, because importing it there broke the build of `protocol.d.ts`.
+- `WorkerLostError` (`session.ts`) is a `ReelError` with code `E34` and the reason as its one value, so a page tests one class.
 
 ## src/decoder.ts
 
@@ -346,6 +352,12 @@ Unchanged.
 - `#drainIfStalled`: with the queue still chewing through a range it re-arms rather than flushing, giving it another beat rather than throwing away the stream position for work that is about to land. The flush's rejection is swallowed on purpose: `reset()` rejects an outstanding flush, which is the ordinary cost of abandoning a seek mid-flight, not an error. It never flushes while a target is still to be fed (`#behind`): it feeds it, or waits. A flush mid-playback cost more than the frame it delivered: a decoder whose queue had drained but whose last frame was still on its way (any that answers late) was flushed every 50 ms or so, and each flush sent the next request back to its keyframe, a walk of up to a GOP.
 - `#decodeRange`: the `catch` is chiefly for the "key frame is required" `DataError`, if the stream position is ever out of step with what the decoder will accept. Recoverable, and it must not propagate: this runs inside the render loop.
 - `diagnostics`: exists because seek stalls are otherwise invisible, since a stalled seek and a satisfied one look identical from outside.
+- `keepFrames`, `#kept`, `canvasCopier`: a decoder's `VideoFrame` pins one of its few output buffers (`DecoderOptions.process`), so what is kept is a copy: the frame drawn into one reused `OffscreenCanvas`, and a `VideoFrame` made from the canvas. The draw is synchronous, so the decoder's frame is let go at once. A canvas-backed `VideoFrame` is transferable and draws like any other, so the worker posts it and the sink cannot tell. Not `createImageBitmap`: it is asynchronous, so the decoder's frame would stay open until each copy landed, and a walk lands a GOP of them together.
+- `#feed`, the keep marks: only the last `keepFrames` frames of a walk are marked, the target among them. A walk outputs from its keyframe up, so earlier copies would be evicted by later ones before a step could reach them. A forward continuation marks nothing: a forward step already costs about one decode.
+- `#landed`: the copy farthest from the latest request is evicted, so the frames a backward step reaches first stay.
+- `#owed`, the wait in `setFrame`: a request for a frame already fed, and not yet output, waits for it rather than walking to it again. Under `'resync'` that walk is fed on top of the queue, and its outputs are dropped behind the first walk's. Recorded before `decode()`, since a decoder may output from within it, and cleared by every `reset()`, reopen and decoder error, which lose the outputs. Only while `keepFrames` is set, so the default path stays the one B5 measured.
+- `#showKept`: a kept frame answers at once, under a request number of its own, so whatever is still in flight for earlier requests is dropped as overtaken.
+- `W18`: a copy that throws (no `OffscreenCanvas`, no 2D context) turns keeping off for the reel, with one warning, and the reel decodes as one that keeps nothing.
 - `dispose`: lets go of the source before evicting. An evicted source stops downloading once nobody is reading it, and this decoder no longer is.
 - Not repeated here because docs/upstream.md already has it: the deferred drain and why `flush()` cannot be eager (`#scheduleDrain`, `#drainIfStalled` clearing `#fed` before the flush: A9); forward seeks never resetting and tracking the last sample fed rather than displayed (`setFrame`: B1, B2); the backward-seek measurements (`BackwardSeek`: B5); delivering a frame that lands late, pacing a decoder that is behind and the drain timed from the last feed (B6); clearing `#pending` on a decoder error (A4); rejecting `ready` on a failed probe (A5); closing the frame even when `process` throws (A6); `dispose` against upstream's `destroy()` and keeping the buffer cached (A1, A3, D); clamping past the watermark and `#deferred` (D1).
 
@@ -419,6 +431,7 @@ Unchanged.
 
 ## src/element.ts
 
+- `#start`, `#refused` (`W16`): the element's own pick does what `Scrubreel.#repick` does. The refused codecs are kept per manifest, reel and base, and forgotten when one of those attributes changes.
 - `ScrubReelElement.pool` (module header): the element keeps its canvas while the pool owns the decoder, picking nothing itself. That is how a page of elements shares a decoder budget.
 - `ScrubReelElement.reels`: the same footing as `pool`, a layer up.
 - `#pooled`: set while a pool owns the decoder: `#reel` is then read, never disposed.
@@ -474,6 +487,7 @@ Unchanged.
 
 ## src/encoder/codecs.ts
 
+- `CODEC_ARGS.h264`, `CODEC_ARGS.h265`: no `-level:v`. x264 and x265 pick the lowest level the rung fits (4.0 for 1920×1080 at 30 fps, 4.2 for x264 at 1344×1632), and the codec string, read from the avcC or hvcC box, declares it. [activeframe forced 5.1 (docs/upstream.md C5). A decoder capped at 4.1 refuses a config that declares 5.1, even at 1080p, while `CODEC_PROBES` asks about 4.0 and passes, so such a reel was picked and then failed with `E5`.]
 - `CODEC_ARGS.av1` (the `-svtav1-params` string): `fast-decode` bounds decoder-side cost, `scd=0` keeps the GOP strict (ffmpeg's `-g` maps to keyint), `tune=0` is subjective quality. [`pred-struct=1` is in `docs/upstream.md` C4. `enable-overlays=0` had no comment.]
 
 ## src/encoder/ffmpeg.ts
@@ -484,6 +498,7 @@ Unchanged.
 
 - `mp4ToReel` (module header): it is pure (no ffmpeg, no fs) so the container step is testable on a committed fixture without an encoder on the machine. [The fixture is `test/fixtures/tiny-h264.mp4`. `muxReel` is the half that needs ffmpeg.]
 - `mp4ToReel`, `description`: the first 8 bytes of the configuration box as mp4box writes it are the MP4 box header (4 size + 4 type); the decoder wants only the payload. [Hence `new Uint8Array(stream.buffer, 8)`.]
+- `RegionOfInterest`, `roiFilters`: fractions, written as `iw*` and `ih*` expressions, so one region fits every rung at its own size. A stacked frame gets each region twice, halved, on the color and on the matte. AV1 gets none: SVT-AV1 4.2 under ffmpeg 9.0.2 wrote the same bytes with `addroi` as without, on a 640×360 noise clip at `qoffset=-1` over half the frame, where x264 grew 5.6× and x265 3.6×. x264 applies a region through adaptive quantization, which `-tune fastdecode` leaves on.
 - `stackedAlphaFilter`: each branch's scale is also its conversion to yuv420p, so the pinned range governs it: the color keeps its values, and the matte, which `alphaextract` hands over as full-range gray, is fitted to the stream's range. [Hence `in_range=pc` on the matte branch whatever the reel's range, and `format=yuv420p` after the scale, never ahead of it.]
 
 ## src/encoder/encode.ts
@@ -492,6 +507,7 @@ Unchanged.
 - `encodeLadder`, order of work: posters first: they are tiny and the client needs them before any reel lands. Then width-major, codec, then reel: the widest h264 set lands first, so development can start against real reels while the rest of the ladder grinds on.
 - `encodeLadder`, `probeTarget`: a dry run has no intermediate to probe; the source has the same frame count.
 - `encodeLadder`, the portrait rung: a centered full-height crop rendered once to a near-lossless intermediate, so the mux step encodes it exactly as it does any master, since its scale pass finds the frame already at width.
+- `portraitRegions`: the crop keeps `min(1, (H / W) × (pw / ph))` of the source's width, centered, so a region's x and width move into the crop's own fractions, clipped to it, and its y and height do not change. The source's size is probed for it, once per reel, and only when there are regions.
 
 ## src/encoder/posters.ts
 
@@ -507,6 +523,7 @@ Unchanged.
 
 - `checkRange`: two GETs, since HEAD lies about ranges on many servers. [`docs/hosting.md` says the same of `curl -I`.]
 - `probe`: headers are all that matters; do not read megabytes. [Why the response body is cancelled unread.]
+- `checkRange`, `reask`: a third GET, only when the suffix answer is a `206` with a size and the wrong span. It asks what the player asks next (`ReelSource.#askAgain`), so the verdict can say whether that host still loads in pieces.
 
 ## Since the comments were cut
 

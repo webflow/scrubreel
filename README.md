@@ -125,7 +125,9 @@ The `<img>` is optional and so is the `<canvas>`: put one in the box and it is
 used as it is, leave it out and one is made. Nothing has to be awaited, but
 `await reels.ready` resolves once the picks have landed, and `reels.picked()`
 says what was chosen. A reel with no rung this browser can decode is not an
-error: it simply never opens, and the poster is the experience.
+error: it simply never opens, and the poster is the experience. A rung the
+probe passed but the decoder then refuses (`E5`, a level or size past what it
+supports) is picked again without its codec, with a `W16` warning.
 
 `manifest` takes the path to that `manifest.json`, or the object it holds
 (one your build imported, one a CMS handed you, one you cut down to the reels a
@@ -212,15 +214,15 @@ names.
 
 ## The handle
 
-| Member                                 |                                                                                                                            |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `setProgress(0..1)` / `setFrame(i)`    | Ask for a frame. Deduped; safe at any event rate.                                                                          |
-| `ready`                                | Header parsed and decoder configured, long before the file has landed. Rejects when the reel cannot open; keep the poster. |
-| `firstFrame`                           | Resolves with the first delivered frame: the moment to hide a poster.                                                      |
-| `shownFrame`, `shownProgress`          | What is on screen. Display lags a request by a decode.                                                                     |
-| `frameCount`, `fps`, `width`, `height` | From the file's header.                                                                                                    |
-| `repaint()`                            | Re-decode the shown frame after a canvas resize or a WebGL context loss.                                                   |
-| `dispose()`                            | Close the decoder. The bytes stay cached, so re-opening costs a configure, not a download.                                 |
+| Member                                 |                                                                                                                                               |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setProgress(0..1)` / `setFrame(i)`    | Ask for a frame. Deduped; safe at any event rate.                                                                                             |
+| `ready`                                | Header parsed and decoder configured, long before the file has landed. Rejects with a `ReelError` when the reel cannot open; keep the poster. |
+| `firstFrame`                           | Resolves with the first delivered frame: the moment to hide a poster.                                                                         |
+| `shownFrame`, `shownProgress`          | What is on screen. Display lags a request by a decode.                                                                                        |
+| `frameCount`, `fps`, `width`, `height` | From the file's header.                                                                                                                       |
+| `repaint()`                            | Re-decode the shown frame after a canvas resize or a WebGL context loss.                                                                      |
+| `dispose()`                            | Close the decoder. The bytes stay cached, so re-opening costs a configure, not a download.                                                    |
 
 `onFrame(frame, index, header)` is the frame consumer, and the sink is one.
 Writing your own: **consume the frame synchronously.** It is closed the
@@ -413,7 +415,14 @@ within one event-loop turn, with a warning. CSP needs `worker-src 'self'`.
 - **A scrubber, not a player.** A request is for one frame, and the frames
   between two requests are never shown: fast scrubbing skips frames by design.
   A backward step costs up to one GOP of decodes; forward steps are nearly
-  free. GOP is the latency knob.
+  free. GOP is the latency knob. `keepFrames` (a reel's option, or
+  `configure({ keepFrames })`) keeps that many of the frames a backward walk
+  decoded, so stepping back through them costs no decode. Each one costs
+  width × height × 4 bytes of memory, about 8 MB at 1080p. Default 0.
+- **Errors carry their code.** `ready`, `firstFrame` and `prefetch` reject with
+  a `ReelError` whose `code` and `values` are the ones `docs/messages.md`
+  gives, in worker mode too: `error.code === 'E5'`, and `error.values[0]` is
+  the codec the decoder refused.
 - **A decoder that answers late** (Android's, which holds a few frames; a
   phone decoding a wide rung in software) still shows the frames it was asked
   for, each as it lands, in the order asked, behind the requests by its
@@ -441,9 +450,14 @@ within one event-loop turn, with a warning. CSP needs `worker-src 'self'`.
 Real `206` on suffix ranges (test with a **GET**), no compression,
 `application/octet-stream`, CORS with `range` allowed and `content-range`
 exposed, immutable caching by `?v=` hash. `scrubreel check <url>` verifies how
-a host answers Range; `scrubreel/vite` fixes local serving. A reel on a host
-that gets it wrong still plays, after downloading whole, and the console says
-why (`W3` and a reason code, in `docs/messages.md`). Details in `docs/hosting.md`.
+a host answers Range; `scrubreel/vite` fixes local serving. Two faults cost
+less than they used to. A reel on the page's own origin is asked for with
+`Range: bytes=0-`, so the browser takes it uncompressed from a host that
+compresses only plain answers. A host that answers the suffix form with the
+start of the file is asked again from the explicit offset: one more request
+per reel, and a `W17` warning. A reel on a host that gets it wrong otherwise
+still plays, after downloading whole, and the console says why (`W3` and a
+reason code, in `docs/messages.md`). Details in `docs/hosting.md`.
 
 ## Entry points
 

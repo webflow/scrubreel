@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSession } from './index';
+import { ReelError } from './log';
 import type { FromWorker, ToWorker } from './protocol';
 import { fakeReel, FakeVideoDecoder, installFakeWebCodecs, type FakeReel } from './testing';
 
@@ -130,6 +131,20 @@ describe('the decode worker', () => {
 
 		expect(consoleError).not.toHaveBeenCalled();
 		expect(consoleWarn).not.toHaveBeenCalled();
+		session.dispose();
+	});
+
+	it('rejects ready with a ReelError that keeps its code and values across the worker', async () => {
+		const file = fakeReel({ frameCount: 12, gop: 4 });
+		serve(file);
+		FakeVideoDecoder.supported = () => false;
+		const session = createSession({ persist: false, logger: null });
+		const reel = session.open(nextUrl(), { onFrame: () => {} });
+
+		const error = await reel.ready.catch((e: unknown) => e);
+		expect(reel.mode).toBe('worker');
+		expect(error).toBeInstanceOf(ReelError);
+		expect(error).toMatchObject({ code: 'E5', values: [file.header.codec] });
 		session.dispose();
 	});
 

@@ -29,6 +29,7 @@ A request finds the nearest keyframe before it and decodes forward. Forward step
 - Shorter GOP: snappier backward scrubbing, larger files. Longer: the reverse.
 - The defaults pair a shorter GOP with the narrower rungs, since those go to slower devices. Keep that pairing when you pass `--gop`.
 - The measurements, and the reason not to go much above 10, are in `node_modules/scrubreel/docs/encoder.md` ("GOP is the scrub-latency knob").
+- `keepFrames` (`configure({ keepFrames })`, or a reel's own option) keeps the last frames a backward walk decoded, so stepping back through them decodes nothing. Each costs width × height × 4 bytes, 8 MB at 1080p, so keep it at the GOP or less, and off on phones unless you have measured there. Default 0.
 
 ## The ladder
 

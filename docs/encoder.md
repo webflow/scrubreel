@@ -3,7 +3,7 @@
 ```
 scrubreel encode <id>=<source>[:reverse] [...] --out <dir> [options]
 scrubreel manifest <dir>
-scrubreel mux <input> <output.reel> [--width] [--codec] [--gop] [--crf] [--range]
+scrubreel mux <input> <output.reel> [--width] [--codec] [--gop] [--crf] [--range] [--roi]
 scrubreel inspect <file.reel> [--json] [--frames]
 scrubreel check <url>
 ```
@@ -63,6 +63,15 @@ scrubreel encode hero=master.mp4 footer=master.mp4:reverse \
   become PNGs. Intermediates (reverse, portrait) go through ProRes 4444 to
   keep the matte. Nothing on the page changes: the canvas sink reads `alpha`
   from the header and draws a stacked reel through WebGL.
+- `--roi x,y,w,h,q` gives part of the frame more bits, or fewer, on every h264
+  and h265 rung: a label, a face, type that has to stay sharp. `x`, `y`, `w`
+  and `h` are fractions of the frame (0 to 1), so one region fits every
+  width. `q` is the quantizer offset, from -1 (the most quality) to 1 (the
+  least). It runs as ffmpeg's `addroi` filter after the scale; repeat the flag
+  for more regions. The portrait rung gets each region where the centered crop
+  puts it, and none that the crop leaves out. A stacked alpha frame gets it on
+  the color and on the matte. SVT-AV1 ignores regions, so the av1 rungs are
+  encoded without them, and the run says so.
 - `--dry-run` prints every ffmpeg command line and encodes nothing, so diff it
   against another pipeline before trusting a migration.
 - `--config reels.json` takes `encodeLadder`'s options as JSON, under their
@@ -91,6 +100,11 @@ mid-tier Android on software H.264 runs 5–15× slower, which puts anything
 above ~10 far over a frame budget on the devices that get the narrow rungs.
 Re-measure on real hardware before raising these.
 
+On the page, `keepFrames` takes the cost out of stepping back through a walk
+the decoder has already made: it keeps that many of the walk's frames, and a
+step onto one of them decodes nothing. It costs memory instead, width ×
+height × 4 bytes a frame. The README has it.
+
 ## Pick by measured bytes, not by codec
 
 Every codec is tuned for frame-accurate random access first: no B-frames,
@@ -107,6 +121,12 @@ never downloaded, since a browser that decodes H.265 or AV1 decodes H.264
 too. `encode` and `manifest` warn about each one. When a codec loses at every
 size, encode again without it (`--codecs h264,av1`); deploying it costs bytes
 on the host and nothing else.
+
+Each h264 and h265 rung declares the lowest level its size and frame rate
+fit, as x264 and x265 pick it: 4.0 for 1920×1080 at 30 fps (`avc1.42c028`).
+A decoder checks the level in the codec string, so a rung that declares more
+than it needs is refused by a decoder that could play it. `scrubreel inspect`
+shows the codec string.
 
 SVT-AV1's CRF scale is not x264's: `--av1-crf-offset` (default +14) was
 calibrated by SSIM so AV1 quality stays at or above the incumbent's on both

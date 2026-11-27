@@ -15,8 +15,8 @@ import type { ReelSession } from './session';
 import { createCanvasSink, type CanvasFit, type CanvasSink } from './sink';
 
 /**
- * Of the inherited `ReelOptions`, only `initialProgress`, `hardwareAcceleration` and
- * `backwardSeek` are used, and only when the hook opens `url` itself.
+ * Of the inherited `ReelOptions`, only `initialProgress`, `hardwareAcceleration`, `backwardSeek`
+ * and `keepFrames` are used, and only when the hook opens `url` itself.
  */
 export interface UseReelOptions extends Omit<ReelOptions, 'onFrame'> {
 	/**
@@ -67,7 +67,16 @@ export function useReel(options: UseReelOptions): UseReelResult {
 	const reelRef = useRef<Reel | null>(null);
 	const [reel, setReel] = useState<Reel | null>(null);
 	const [state, setState] = useState<ReelState | 'idle'>('idle');
-	const { url, fit, session, initialProgress, hardwareAcceleration, backwardSeek, reels } = options;
+	const {
+		url,
+		fit,
+		session,
+		initialProgress,
+		hardwareAcceleration,
+		backwardSeek,
+		keepFrames,
+		reels
+	} = options;
 	const footing = poolFrom(options);
 	const pool = footing?.pool;
 	const reelId = footing?.reelId;
@@ -116,7 +125,8 @@ export function useReel(options: UseReelOptions): UseReelResult {
 			onFrame: sink.onFrame,
 			initialProgress,
 			hardwareAcceleration,
-			backwardSeek
+			backwardSeek,
+			keepFrames
 		});
 		reelRef.current = opened;
 		setReel(opened);
@@ -135,7 +145,7 @@ export function useReel(options: UseReelOptions): UseReelResult {
 			setReel(null);
 			setState('idle');
 		};
-	}, [url, fit, session, hardwareAcceleration, backwardSeek, pool, reels, reelId]); // eslint-disable-line react-hooks/exhaustive-deps
+	}, [url, fit, session, hardwareAcceleration, backwardSeek, keepFrames, pool, reels, reelId]); // eslint-disable-line react-hooks/exhaustive-deps
 
 	return {
 		canvasRef,

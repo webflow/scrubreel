@@ -3,7 +3,7 @@ import { createSession } from './index';
 import type { ReelManifest } from './manifest';
 import { Scrubreel, type ScrubreelOptions } from './scrubreel';
 import type { ReelSession } from './session';
-import { fakeReel, installFakeWebCodecs, mountReel, settle } from './testing';
+import { fakeReel, FakeVideoDecoder, installFakeWebCodecs, mountReel, settle } from './testing';
 
 /** Distances, for the tests that budget. The defaults are cut from a screen there is none of here. */
 const REACH = { armReach: 260, releaseReach: 480, evictMargin: 60, step: 20 };
@@ -169,6 +169,63 @@ describe('Scrubreel', () => {
 		await settle(20);
 		expect(reels.picked()?.variant?.codec).toBe('h264');
 		expect(shown).toEqual([0]);
+	});
+
+	it('picks again without a codec whose rung the decoder refuses (E5), and says so', async () => {
+		// The probe passes for h265, but this rung's own config does not: a level the decoder lacks.
+		const refused = 'hvc1.1.6.L153.90';
+		FakeVideoDecoder.supported = (config) => config.codec !== refused;
+		const h265 = 'test://scrubreel/split-h265.reel';
+		const h264 = 'test://scrubreel/split-h264.reel';
+		mountReel(session, h265, fakeReel({ frameCount: 12, gop: 4, codec: refused }));
+		mountReel(session, h264, fakeReel({ frameCount: 12, gop: 4 }));
+		const manifest: ReelManifest = {
+			reels: [
+				{
+					id: 'split',
+					poster: 'test://scrubreel/split-poster.jpg',
+					posterEnd: 'test://scrubreel/split-poster-end.jpg',
+					width: 64,
+					height: 36,
+					variants: [
+						{ width: 64, height: 36, codec: 'h265', file: h265, bytes: 500 },
+						{ width: 64, height: 36, codec: 'h264', file: h264, bytes: 1000 }
+					]
+				}
+			]
+		};
+		const warn = vi.fn();
+		const shown: number[] = [];
+		const reels = scrubreel({
+			reels: { id: 'split', onFrame: (_f, i) => shown.push(i) },
+			manifest,
+			pick: { codecs: ['h265', 'h264'] },
+			logger: { warn }
+		});
+		reels.setProgress(0);
+		await reels.ready;
+		await settle(40);
+
+		expect(warn).toHaveBeenCalledTimes(1);
+		expect(warn).toHaveBeenCalledWith('W16', 'split', h265, 'h265');
+		expect(reels.picked()?.variant?.codec).toBe('h264');
+		expect(reels.reel()?.url).toBe(h264);
+		expect(shown).toEqual([0]);
+	});
+
+	it('picks once and says nothing when the picked rung decodes', async () => {
+		const warn = vi.fn();
+		const reels = scrubreel({
+			reels: 'hero',
+			manifest: ladder('hero'),
+			pick: { codecs: ['h264'] },
+			logger: { warn }
+		});
+		reels.setProgress(0);
+		await reels.ready;
+		await settle(20);
+		expect(reels.reel()?.state).toBe('ready');
+		expect(warn).not.toHaveBeenCalled();
 	});
 
 	it('resolves for a reel with no rung this browser decodes, and never opens it', async () => {

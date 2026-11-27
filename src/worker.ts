@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 
 import { ReelDecoder } from './decoder';
-import type { ReelLogger } from './log';
+import { fromWire, toWire, type ReelLogger } from './log';
 import type { FromWorker, ToWorker } from './protocol';
 import { rangeFrom, SourceCache, type ReelBody, type ReelTail } from './source';
 
@@ -25,7 +25,7 @@ interface Pump {
 	push: (chunk: Uint8Array) => void;
 	closeBody: () => void;
 	failBody: (error: Error) => void;
-	resolveMeta: (meta: { status: number; contentLength: number | null }) => void;
+	resolveMeta: (meta: Omit<ReelBody, 'chunks'>) => void;
 	resolveTail: (tail: ReelTail) => void;
 }
 
@@ -94,13 +94,14 @@ function create(msg: Extract<ToWorker, { t: 'create' }>): void {
 				? (loaded, total) => post({ t: 'progress', id: msg.id, loaded, total })
 				: undefined,
 			hardwareAcceleration: msg.hardwareAcceleration,
-			backwardSeek: msg.backwardSeek
+			backwardSeek: msg.backwardSeek,
+			keepFrames: msg.keepFrames
 		},
 		{ cache, logger, hold: () => hold }
 	);
 	instances.set(msg.id, af);
 	af.on('state', (state, error) => {
-		if (state === 'failed') post({ t: 'state', id: msg.id, state, message: error?.message });
+		if (state === 'failed') post({ t: 'state', id: msg.id, state, ...(error && toWire(error)) });
 	});
 	af.ready.then(
 		() => {
@@ -108,7 +109,7 @@ function create(msg: Extract<ToWorker, { t: 'create' }>): void {
 			announceCached(msg.url);
 		},
 		(error) => {
-			post({ t: 'ready-error', id: msg.id, message: describe(error) });
+			post({ t: 'ready-error', id: msg.id, ...toWire(error) });
 			instances.delete(msg.id);
 		}
 	);
@@ -116,8 +117,8 @@ function create(msg: Extract<ToWorker, { t: 'create' }>): void {
 
 function openPump(url: string): void {
 	const body = chunkQueue();
-	let resolveMeta!: (meta: { status: number; contentLength: number | null }) => void;
-	const meta = new Promise<{ status: number; contentLength: number | null }>((resolve) => {
+	let resolveMeta!: (meta: Omit<ReelBody, 'chunks'>) => void;
+	const meta = new Promise<Omit<ReelBody, 'chunks'>>((resolve) => {
 		resolveMeta = resolve;
 	});
 	let resolveTail!: (tail: ReelTail) => void;
@@ -133,11 +134,7 @@ function openPump(url: string): void {
 		resolveTail
 	});
 
-	const bodyInput: Promise<ReelBody> = meta.then((m) => ({
-		status: m.status,
-		contentLength: m.contentLength,
-		chunks: body.iterable
-	}));
+	const bodyInput: Promise<ReelBody> = meta.then((m) => ({ ...m, chunks: body.iterable }));
 	cache.openWith(url, undefined, bodyInput, tail, (start) => rangeFrom(url, start, cache.fetch));
 	announceCached(url);
 }
@@ -158,13 +155,9 @@ function prefetch(msg: Extract<ToWorker, { t: 'prefetch' }>): void {
 				post({ t: 'prefetch-done', req: msg.req });
 				post({ t: 'cached', url: msg.url });
 			},
-			(error) => post({ t: 'prefetch-error', req: msg.req, message: describe(error) })
+			(error) => post({ t: 'prefetch-error', req: msg.req, ...toWire(error) })
 		)
 		.finally(() => prefetches.delete(msg.req));
-}
-
-function describe(error: unknown): string {
-	return error instanceof Error ? error.message : String(error);
 }
 
 scope.onmessage = (event: MessageEvent<ToWorker>) => {
@@ -234,7 +227,11 @@ scope.onmessage = (event: MessageEvent<ToWorker>) => {
 			openPump(msg.url);
 			break;
 		case 'pump-body-meta':
-			pumps.get(msg.url)?.resolveMeta({ status: msg.status, contentLength: msg.contentLength });
+			pumps.get(msg.url)?.resolveMeta({
+				status: msg.status,
+				contentLength: msg.contentLength,
+				total: msg.total
+			});
 			break;
 		case 'pump-chunk':
 			pumps.get(msg.url)?.push(new Uint8Array(msg.buffer, msg.offset, msg.length));
@@ -244,7 +241,7 @@ scope.onmessage = (event: MessageEvent<ToWorker>) => {
 			pumps.delete(msg.url);
 			break;
 		case 'pump-body-error':
-			pumps.get(msg.url)?.failBody(new Error(msg.message));
+			pumps.get(msg.url)?.failBody(fromWire(msg));
 			pumps.delete(msg.url);
 			break;
 		case 'pump-tail':
@@ -253,7 +250,7 @@ scope.onmessage = (event: MessageEvent<ToWorker>) => {
 				?.resolveTail(
 					msg.buffer
 						? { status: msg.status, total: msg.total, bytes: new Uint8Array(msg.buffer) }
-						: { status: msg.status, total: null, bytes: null }
+						: { status: msg.status, total: msg.total, bytes: null, why: msg.why }
 				);
 			break;
 	}

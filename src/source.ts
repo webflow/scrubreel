@@ -6,7 +6,7 @@ import {
 	parseTrailer,
 	type ReelHeader
 } from './container';
-import { parseContentRange } from './http';
+import { bodyInit, parseContentRange } from './http';
 import { fail, log, message, type ReelLogger } from './log';
 
 /**
@@ -21,6 +21,8 @@ export interface FetchInit {
 export interface ReelBody {
 	status: number;
 	contentLength: number | null;
+	/** The file's size per Content-Range, for a `206` that starts at byte 0. */
+	total?: number | null;
 	chunks: AsyncIterable<Uint8Array>;
 }
 
@@ -161,17 +163,22 @@ export class ReelSource {
 
 	#onFail: (error: unknown, late: boolean) => void;
 	#onFallback: ((why: string) => void) | undefined;
+	#tailBytes: number;
+	#onReask: ((why: string) => void) | undefined;
 
 	/** @internal Construct through `SourceCache.open` / `openWith`. */
 	constructor(
 		url: string,
 		hooks: SourceHooks | undefined,
 		onFail: (error: unknown, late: boolean) => void,
-		onFallback?: (why: string) => void
+		onFallback?: (why: string) => void,
+		tail: { bytes: number; onReask?: (why: string) => void } = { bytes: REEL_TAIL_BYTES }
 	) {
 		this.url = url;
 		this.#onFail = onFail;
 		this.#onFallback = onFallback;
+		this.#tailBytes = tail.bytes;
+		this.#onReask = tail.onReask;
 		this.header = new Promise((resolve, reject) => {
 			this.#resolveHeader = resolve;
 			this.#rejectHeader = reject;
@@ -259,7 +266,11 @@ export class ReelSource {
 		let why: string | null = null;
 		const tailVerdict: Promise<{ header: ReelHeader; fileSize: number } | null> = tailPromise
 			? tailPromise
-					.then(async (tail) => {
+					.then(async (answer) => {
+						let tail = answer;
+						if (tail?.why?.startsWith('R9') && !tail.bytes && followUpRange) {
+							tail = (await this.#askAgain(tail, followUpRange)) ?? tail;
+						}
 						if (!tail || tail.status !== 206 || tail.total === null || !tail.bytes) {
 							why = tail ? (tail.why ?? tailFault(tail.status)) : null;
 							return null;
@@ -326,10 +337,17 @@ export class ReelSource {
 			pendingChunk = nextChunk();
 		}
 
+		const short = bodyDone && input.total != null && earlyBytes < input.total;
+		if (short && !verdictSettled) {
+			verdict = (await pendingVerdict).v;
+			verdictSettled = true;
+		}
 		const progressive =
 			verdict !== null &&
-			!bodyDone &&
-			(input.contentLength === null || input.contentLength === verdict.fileSize);
+			(!bodyDone || short) &&
+			(input.contentLength === null ||
+				input.contentLength === verdict.fileSize ||
+				input.total === verdict.fileSize);
 
 		if (!progressive && !bodyDone) {
 			if (verdict) {
@@ -355,12 +373,12 @@ export class ReelSource {
 			this.#publishHeader(header, out.buffer, fileSize);
 			this.#advance(written > 0);
 
-			let stream: AsyncIterator<Uint8Array> | null = iterator;
+			let stream: AsyncIterator<Uint8Array> | null = bodyDone ? null : iterator;
 			let at = written;
 			let limit = fileSize;
-			let inFlight: Promise<IteratorResult<Uint8Array>> | null = pendingChunk.then(
-				(winner) => winner.result
-			);
+			let inFlight: Promise<IteratorResult<Uint8Array>> | null = bodyDone
+				? null
+				: pendingChunk.then((winner) => winner.result);
 
 			for (;;) {
 				if (signal?.aborted) throw signalError(signal);
@@ -446,6 +464,15 @@ export class ReelSource {
 		this.#publishHeader(header, buffer, written);
 		this.#ranges.add(0, written);
 		this.#advance(true);
+	}
+
+	async #askAgain(tail: ReelTail, followUpRange: RangeFetch): Promise<ReelTail | null> {
+		if (tail.total === null) return null;
+		const start = Math.max(0, tail.total - this.#tailBytes);
+		const bytes = await followUpRange(start);
+		if (!bytes || start + bytes.byteLength !== tail.total) return null;
+		this.#onReask?.(tail.why!);
+		return { status: 206, total: tail.total, bytes };
 	}
 
 	async #pump(
@@ -592,6 +619,14 @@ async function closeIterator(iterator: AsyncIterator<Uint8Array>): Promise<void>
 	}
 }
 
+function hostOf(url: string): string {
+	try {
+		return new URL(url, (globalThis as { location?: { href: string } }).location?.href).origin;
+	} catch {
+		return '';
+	}
+}
+
 export function bytesBody(bytes: Uint8Array): ReelBody {
 	return {
 		status: 200,
@@ -602,13 +637,21 @@ export function bytesBody(bytes: Uint8Array): ReelBody {
 	};
 }
 
+function bodyTotal(status: number, contentRange: string | null): number | null {
+	if (status !== 206) return null;
+	const range = parseContentRange(contentRange);
+	return range && range.start === 0 ? range.total : null;
+}
+
 export async function responseBody(response: Response): Promise<ReelBody> {
 	const lengthHeader = response.headers.get('content-length');
 	const contentLength = lengthHeader ? Number(lengthHeader) || null : null;
+	const total = bodyTotal(response.status, response.headers.get('content-range'));
 	if (!response.body) {
 		return {
 			status: response.status,
 			contentLength,
+			total,
 			chunks: (async function* () {
 				yield new Uint8Array(await response.arrayBuffer());
 			})()
@@ -618,6 +661,7 @@ export async function responseBody(response: Response): Promise<ReelBody> {
 	return {
 		status: response.status,
 		contentLength,
+		total,
 		chunks: {
 			[Symbol.asyncIterator]() {
 				return {
@@ -654,7 +698,7 @@ export async function responseTail(
 		return unusable(contentRange ? `R7 ${contentRange}` : 'R8');
 	}
 	if (range.start !== Math.max(0, range.total - suffixBytes)) {
-		return unusable(`R9 ${suffixBytes} ${contentRange}`);
+		return { ...unusable(`R9 ${suffixBytes} ${contentRange}`), total: range.total };
 	}
 	const bytes = new Uint8Array(await response.arrayBuffer());
 	return { status: response.status, total: range.total, bytes };
@@ -732,6 +776,7 @@ export class SourceCache {
 	#fetch: typeof fetch;
 	#logger: ReelLogger | null;
 	#warned = new Set<string>();
+	#reasked = new Set<string>();
 	#tails = new Map<string, ReelTail>();
 	#keepTails: number;
 	readonly tailBytes: number;
@@ -767,7 +812,8 @@ export class SourceCache {
 			url,
 			hooks,
 			(error, late) => this.#failed(url, source, error, late),
-			(why) => this.#fellBack(url, why, false)
+			(why) => this.#fellBack(url, why, false),
+			{ bytes: this.tailBytes, onReask: (why) => this.#reaskedFrom(url, why) }
 		);
 		this.#map.set(url, source);
 		const controller = new AbortController();
@@ -777,7 +823,9 @@ export class SourceCache {
 		const signal = controller.signal;
 		const tailBytes = this.tailBytes;
 		const priority = hooks?.priority ? { priority: hooks.priority } : {};
-		const body = f(url, { signal, ...priority } as RequestInit).then(responseBody);
+		const body = f(url, { signal, ...priority, ...bodyInit(url) } as RequestInit).then(
+			responseBody
+		);
 		const kept = this.#tails.get(url);
 		if (kept) {
 			this.#tails.delete(url);
@@ -821,11 +869,19 @@ export class SourceCache {
 			url,
 			hooks,
 			(error, late) => this.#failed(url, source, error, late),
-			(why) => this.#fellBack(url, why, true)
+			(why) => this.#fellBack(url, why, true),
+			{ bytes: this.tailBytes, onReask: (why) => this.#reaskedFrom(url, why) }
 		);
 		this.#map.set(url, source);
 		source.run(body, tail, followUpRange, hooks?.signal);
 		return source;
+	}
+
+	#reaskedFrom(url: string, why: string): void {
+		const host = hostOf(url);
+		if (this.#reasked.has(host)) return;
+		this.#reasked.add(host);
+		log(this.#logger, 'warn', 'W17', url, why);
 	}
 
 	#failed(url: string, source: ReelSource, error: unknown, late: boolean): void {
@@ -835,12 +891,7 @@ export class SourceCache {
 	}
 
 	#fellBack(url: string, why: string, adopted: boolean): void {
-		let host = '';
-		try {
-			host = new URL(url, (globalThis as { location?: { href: string } }).location?.href).origin;
-		} catch {
-			/* not a URL the platform can place */
-		}
+		const host = hostOf(url);
 		if (this.#warned.has(host)) return;
 		this.#warned.add(host);
 		log(this.#logger, 'warn', adopted ? 'W4' : 'W3', url, why);

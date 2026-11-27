@@ -14,6 +14,8 @@ export interface PoolReel {
 	onProgress?: ReelOptions['onProgress'];
 	hardwareAcceleration?: HardwareAcceleration;
 	backwardSeek?: BackwardSeek;
+	/** Default: the session's. See `ReelOptions.keepFrames`. */
+	keepFrames?: number;
 	/** The progress the reel first shows, 0..1. Default 0. */
 	progress?: number;
 }
@@ -445,6 +447,7 @@ export class ReelPool {
 			onProgress: spec.onProgress,
 			hardwareAcceleration: spec.hardwareAcceleration,
 			backwardSeek: spec.backwardSeek,
+			keepFrames: spec.keepFrames,
 			initialProgress: entry.progress
 		});
 		entry.reel = reel;

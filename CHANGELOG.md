@@ -7,6 +7,35 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **`keepFrames`: a step back onto a frame already decoded costs nothing.** A
+  backward request decodes from the keyframe before it, and the frames it
+  passed through were dropped, so stepping back through one GOP decoded it
+  over and over. `configure({ keepFrames: n })`, or a reel's own `keepFrames`,
+  keeps a copy of the last `n` frames of each walk, the target among them, and
+  a step onto one shows it with no decode. A request for a frame the decoder
+  is still working on waits for it instead of starting the walk again. Each
+  copy costs width × height × 4 bytes, about 8 MB at 1080p. Default 0: none. A
+  browser that cannot copy a frame keeps none and says so (`W18`).
+  `ReelDiagnostics` reports `keepFrames`, `kept` and `stats.reused`, and
+  `FakeVideoFrame` in `scrubreel/testing` has `clone()`.
+- **`ReelError`: an error that carries its code.** `ready`, `firstFrame` and
+  `prefetch` reject with a `ReelError` whose `code` and `values` are the
+  message's own: `E5` and the codec string, say. In worker mode the error used
+  to arrive as a plain `Error` with only its message. `WorkerLostError` is a
+  `ReelError` too, with code `E34`.
+- **A rung the decoder refuses is picked again without its codec.** The codec
+  probe asks about one codec string per codec, and a rung's own string can
+  declare a level or a size the decoder lacks. When such a reel fails with
+  `E5`, `Scrubreel` and `<scrub-reel>` now pick again without that codec, and
+  warn (`W16`).
+- **`--roi x,y,w,h,q`: more bits where they matter.** `scrubreel encode` and
+  `mux` take regions of the frame, as fractions, each with a quantizer offset
+  from -1 to 1, and pass them to ffmpeg's `addroi` after the scale on every
+  h264 and h265 rung. The portrait rung gets each region where its crop puts
+  it, and a stacked alpha frame gets it on both halves. SVT-AV1 ignores
+  regions, so the av1 rungs are encoded without them, with a warning.
+  `encodeLadder` and `muxReel` take `roi`.
+
 - **`settle`: how near the picture comes before it lands.** `smoothProgress`,
   and with it `bindScroll` and `scrollTriggerVars`, take `settle`, the progress
   within which an ease lands on its target and stops asking for animation
@@ -33,6 +62,26 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **The encoder lets x264 and x265 pick the level.** It passed `-level:v 5.1`,
+  so every h264 and h265 rung declared level 5.1 (`avc1.42c033`) whatever its
+  size. A decoder that stops at 4.1 refused such a rung even at 1080p, after
+  the codec probe, which asks about 4.0, had picked it. Each rung now declares
+  the lowest level it fits: 4.0 for 1920×1080 at 30 fps (`avc1.42c028`). A
+  reel encoded before keeps its 5.1 until it is encoded again.
+- **A reel on the page's own origin is asked for with `Range: bytes=0-`.** A
+  browser asks for a ranged answer uncompressed, so a host that compresses
+  plain answers (GitHub Pages compresses `application/octet-stream`) no longer
+  sends every reel down the whole-file path (`R6`), where frame 0 waited for
+  the last byte. The parse-time handoff asks the same way, and a `206` that
+  stops short of the end is filled in by range. A reel on another origin is
+  asked for as before.
+- **A host that misreads the suffix form is asked again.** A host that answers
+  `bytes=-65536` with the start of the file, as sirv does under `vite dev` and
+  `vite preview`, used to send the reel down the whole-file path (`R9`). The
+  header is now asked for again from the offset the answer's size gives, and
+  the reel loads in pieces, at one more request per reel and a `W17` warning,
+  once per host. `scrubreel check` tries that second ask too, and says
+  whether it works.
 - **The house rules give a reel a run as long as it plays.** Rule 1 of
   `skills/scrubreel/references/taste.md` gave a reel its run by what it was
   for: 300svh for a page's subject, 450svh for footage, 200svh for one of

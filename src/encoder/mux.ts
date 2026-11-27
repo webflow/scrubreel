@@ -15,6 +15,56 @@ import { CODEC_ARGS } from './codecs';
 import { probeStream, resolveTools, type Tools } from './ffmpeg';
 import { createRunner, type Runner } from './runner';
 
+/**
+ * A part of the frame that gets more bits, or fewer. `x`, `y`, `w` and `h` are fractions of the
+ * frame's width and height, 0 to 1, so one region fits every rung. `q` is the quantizer offset
+ * ffmpeg's `addroi` filter takes: -1 gives the region the most quality, 1 the least, 0 none.
+ * x264 and x265 honor it. SVT-AV1 does not, so an AV1 rung is encoded without it.
+ */
+export interface RegionOfInterest {
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+	q: number;
+}
+
+/** Throw unless every region is inside the frame and its `q` is from -1 to 1. */
+export function checkRegions(regions: RegionOfInterest[]): void {
+	for (const r of regions) {
+		const fractions = [r.x, r.y, r.w, r.h];
+		const inside =
+			fractions.every((n) => Number.isFinite(n) && n >= 0 && n <= 1) &&
+			r.w > 0 &&
+			r.h > 0 &&
+			r.x + r.w <= 1 + 1e-9 &&
+			r.y + r.h <= 1 + 1e-9;
+		if (!inside || !Number.isFinite(r.q) || r.q < -1 || r.q > 1) {
+			throw new Error(
+				`roi ${[r.x, r.y, r.w, r.h, r.q].join(',')}: x, y, w and h are fractions of the frame (0 to 1, x + w and y + h at most 1), and q is from -1 to 1`
+			);
+		}
+	}
+}
+
+const fraction = (n: number) => String(Number(n.toFixed(6)));
+
+/**
+ * The `addroi` filters for `regions`, after the scale: one per region, or for stacked alpha two,
+ * one on the color half and one on the matte half, so the matte's edges keep pace with the color.
+ */
+export function roiFilters(regions: RegionOfInterest[], alpha?: 'stacked'): string {
+	const one = (x: number, y: number, w: number, h: number, q: number) =>
+		`addroi=x=iw*${fraction(x)}:y=ih*${fraction(y)}:w=iw*${fraction(w)}:h=ih*${fraction(h)}:qoffset=${fraction(q)}`;
+	return regions
+		.flatMap((r) =>
+			alpha === 'stacked'
+				? [one(r.x, r.y / 2, r.w, r.h / 2, r.q), one(r.x, 0.5 + r.y / 2, r.w, r.h / 2, r.q)]
+				: [one(r.x, r.y, r.w, r.h, r.q)]
+		)
+		.join(',');
+}
+
 /** The range an encode is pinned to and its header records: limited (`tv`) or full (`pc`). */
 export type ColorRange = 'tv' | 'pc';
 /** `auto` reads the input's flag; `tv`/`pc` override it. */
@@ -45,6 +95,8 @@ export interface MuxOptions {
 	 * as luma. Frames are twice the picture's height. The header records `alpha: 'stacked'`.
 	 */
 	alpha?: 'stacked';
+	/** Parts of the frame to give more bits, or fewer. Ignored for AV1. See `RegionOfInterest`. */
+	roi?: RegionOfInterest[];
 	/** Default: `resolveTools()`. */
 	tools?: Tools;
 	/** The runner to encode with. Its own `dryRun` then applies, not the option. */
@@ -117,22 +169,26 @@ export function encodeArgs(
 		range,
 		markers,
 		alignKeyframes,
-		alpha
+		alpha,
+		roi
 	}: Pick<
 		MuxOptions,
-		'maxWidth' | 'codec' | 'gop' | 'crf' | 'markers' | 'alignKeyframes' | 'alpha'
+		'maxWidth' | 'codec' | 'gop' | 'crf' | 'markers' | 'alignKeyframes' | 'alpha' | 'roi'
 	> & {
 		range: ColorRange;
 	}
 ): string[] {
+	const scale =
+		alpha === 'stacked'
+			? stackedAlphaFilter(maxWidth, range)
+			: `scale='min(${maxWidth},iw)':-2:${scaleRange(range)}`;
+	const regions = codec === 'av1' || !roi?.length ? '' : `,${roiFilters(roi, alpha)}`;
 	return [
 		'-i',
 		input,
 		...CODEC_ARGS[codec],
 		'-vf',
-		alpha === 'stacked'
-			? stackedAlphaFilter(maxWidth, range)
-			: `scale='min(${maxWidth},iw)':-2:${scaleRange(range)}`,
+		scale + regions,
 		...keyframeArgs(markers, alignKeyframes ?? true),
 		'-crf',
 		String(crf),
@@ -279,6 +335,7 @@ export function mp4ToReel(
 
 /** Encode `input` to a `.reel`, writing it when `output` is given. Needs the `mp4box` package. */
 export async function muxReel(options: MuxOptions): Promise<MuxResult> {
+	if (options.roi) checkRegions(options.roi);
 	const tools = options.tools ?? (await resolveTools());
 	const runner = options.runner ?? createRunner(tools, options.dryRun);
 	if (!runner.dryRun) requireMp4box();

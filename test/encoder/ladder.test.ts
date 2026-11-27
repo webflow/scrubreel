@@ -110,6 +110,14 @@ describe.skipIf(!tools)('encodeLadder', () => {
 			if (name.includes('-128-')) expect([header.width, header.height]).toEqual([128, 72]);
 			if (name.includes('-64-')) expect([header.width, header.height]).toEqual([64, 36]);
 			if (name.includes('-72x128-')) expect([header.width, header.height]).toEqual([72, 128]);
+			// The level is the encoder's own pick, the lowest that fits these tiny rungs, not a
+			// forced 5.1 (avc1.xxxx33, hvc1.….L153) that decoders capped at 4.1 refuse.
+			if (header.codec.startsWith('avc1.')) {
+				expect(parseInt(header.codec.slice(-2), 16), name).toBeLessThan(0x1f);
+			}
+			if (header.codec.startsWith('hvc1.')) {
+				expect(Number(/\.L(\d+)/.exec(header.codec)?.[1]), name).toBeLessThan(93);
+			}
 			// The whole file round-trips through the reader too.
 			expect(parseHeader(new Uint8Array(await readFile(join(out, name))))).toEqual(header);
 		}
@@ -283,6 +291,57 @@ describe.skipIf(!tools)('encodeLadder', () => {
 		expect(result.commands[2]).toMatch(/in_range=tv:out_range=tv/);
 		expect(result.commands[2]).toMatch(/ -color_range tv /);
 		expect(await readdir(out).catch(() => [])).toEqual([]);
+	});
+
+	it('dry-run marks regions on the h264 and portrait rungs, and warns that AV1 ignores them', async () => {
+		const warned: string[] = [];
+		const result = await encodeLadder({
+			reels: [{ id: 'demo', source: master }],
+			out: join(dir, 'dry-roi'),
+			widths: [128, 64],
+			gops: [4],
+			codecs: ['h264', 'av1'],
+			portrait: { width: 36, height: 64 },
+			roi: [{ x: 0.25, y: 0, w: 0.5, h: 1, q: -0.5 }],
+			dryRun: true,
+			ffmpeg: tools!.ffmpeg,
+			ffprobe: tools!.ffprobe,
+			log: { info: () => {}, warn: (line: string) => warned.push(line) }
+		});
+		const rungs = result.commands.filter((c) => / -g \d+ /.test(c));
+		const h264 = rungs.filter(
+			(c) => c.includes('libx264') && (c.includes('min(128,') || c.includes('min(64,'))
+		);
+		const av1 = rungs.filter((c) => c.includes('libsvtav1'));
+		expect(h264).toHaveLength(2);
+		for (const c of h264)
+			expect(c).toContain('addroi=x=iw*0.25:y=ih*0:w=iw*0.5:h=ih*1:qoffset=-0.5');
+		expect(av1.length).toBeGreaterThan(0);
+		for (const c of av1) expect(c).not.toContain('addroi');
+		// 128×72 cut to 36×64 keeps the middle 0.2813 of the width, so the region covers all of it.
+		const portrait = rungs.find((c) => c.includes('libx264') && c.includes('min(36,'));
+		expect(portrait).toContain('addroi=x=iw*0:y=ih*0:w=iw*1:h=ih*1:qoffset=-0.5');
+		expect(warned).toEqual([
+			'roi: SVT-AV1 ignores regions of interest, so the av1 rungs are encoded without them'
+		]);
+	});
+
+	it('gives a region more bits in a real x264 encode', async () => {
+		const sizes: number[] = [];
+		for (const roi of [undefined, [{ x: 0, y: 0, w: 0.5, h: 1, q: -1 }]]) {
+			const result = await muxReel({
+				input: master,
+				maxWidth: 128,
+				codec: 'h264',
+				gop: 4,
+				crf: 30,
+				roi,
+				tools: tools!,
+				tmpDir: dir
+			});
+			sizes.push(result.bytes);
+		}
+		expect(sizes[1]).toBeGreaterThan(sizes[0]);
 	});
 
 	it('dry-run pins a forced range on the intermediates too, and leaves the posters alone', async () => {

@@ -181,6 +181,18 @@ the drain's flushes: a walk back from the keyframe each time. A phone (an Honor 
 Chrome) showed the first two rows' symptom: its picture held a third to half a second, then
 jumped ahead.
 
+**B7. A backward step onto a frame the decoder has already made (opt-in, 2026-11-27).**
+Upstream decodes from the keyframe for every backward step and drops the frames the walk
+passes through, so stepping back through one GOP decodes it over and over.
+`ReelOptions.keepFrames` keeps a copy of the last frames of each walk, the target among
+them: each drawn into an `OffscreenCanvas` and made a `VideoFrame` again, because the
+decoder's own frame pins one of its few output buffers. A step onto a kept frame decodes
+nothing. A request for a frame already fed and not yet output waits for it rather than
+feeding the walk again, which `'resync'` would. Off by default: each copy costs width ×
+height × 4 bytes, and it was measured only in Chromium (dav1d AV1, worker and main): three
+steps back through a walk decoded nothing, and a kept frame matched a fresh decode within 2
+levels a channel. Upstreamable as an option; the default needs phone measurements first.
+
 ---
 
 ## C. Encoder (`src/encoder/mux.ts`)
@@ -213,6 +225,13 @@ prefer-software). A `VideoDecoder` happily answers "supported" from dav1d, and s
 AV1 at scrub cadence is the exact trade this pipeline exists to avoid. Measured on this
 library: AV1 wins most rungs by 10–28% (solar-1800: 8.5 → 6.15 MB) and correctly loses a
 few (hero-1800 stays h265).
+
+**C5. The level is the encoder's (2026-11-27).** Upstream passes `-level:v 5.1` to x264 and
+x265, so every reel declares level 5.1 (`avc1.42c033`, `hvc1.1.6.L153`) whatever its size. A
+decoder capped at level 4.1, common on phones, refuses that config even for a 1080p reel.
+Without the flag each encoder picks the lowest level the stream fits: 4.0 for 1920×1080 at
+30 fps (`avc1.42c028`, `hvc1.1.6.L120`), and 4.2 for x264 at 1344×1632. The codec string,
+read from the configuration box, follows. Upstreamable as-is.
 
 ---
 
@@ -256,3 +275,16 @@ before the bundle is even requested, parking them on `window.__eclipseHero`. The
 re-derives the pick from the real modules and adopts the handoff only when the two agree
 (drift costs one wasted fetch, never a wrong frame); the global is claimed exactly once,
 since its streams can only be read once, and unadoptable handoffs are cancelled.
+
+**D4. Two host faults that no longer cost the progressive path (2026-11-27).** A body on the
+page's own origin is asked for with `Range: bytes=0-`. A browser asks for a ranged answer
+uncompressed, so a host that compresses plain answers (GitHub Pages, for octet-stream) no
+longer makes Content-Length disagree with the tail's size. A suffix request answered with the
+head of the file, which D1 rejects, is now asked again from the explicit offset its
+Content-Range implies (`W17`), so sirv under `vite dev` and `vite preview` loads in pieces at
+one more request per reel. Both are D1's mechanics, above the class upstream ships.
+
+**D5. Errors carry their code (2026-11-27).** Every error the library raises is a
+`ReelError` with the message code and values, rebuilt on the main thread when it comes from
+the worker. `Scrubreel` and `<scrub-reel>` use it to pick again without a codec whose rung
+the decoder refused (`E5`, `W16`).

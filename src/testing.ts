@@ -267,6 +267,13 @@ export class FakeVideoFrame {
 		this.displayWidth = size.width ?? 64;
 		this.displayHeight = size.height ?? 36;
 	}
+	/** A new frame with the same timestamp and size, as `VideoFrame.clone()` gives. */
+	clone(): FakeVideoFrame {
+		return new FakeVideoFrame(this.timestamp, {
+			width: this.displayWidth,
+			height: this.displayHeight
+		});
+	}
 	close() {
 		this.closed = true;
 	}

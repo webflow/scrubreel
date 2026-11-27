@@ -1,9 +1,10 @@
 import { attachKeyboard } from './a11y';
 import type { Reel } from './handle';
 import { session as defaultSession } from './default-session';
-import { pickReel } from './pick';
+import type { ReelCodec } from './manifest';
+import { pickReel, type PickedReel } from './pick';
 import { poolFrom, type Pooled } from './internal/pooled';
-import { fail } from './log';
+import { fail, log, ReelError } from './log';
 import type { ReelPool } from './pool';
 import type { Scrubreel } from './scrubreel';
 import type { ReelSession } from './session';
@@ -35,7 +36,8 @@ const ATTRIBUTES = [
  *
  * It dispatches `reel-ready` (detail: the `Reel`) and `reel-error` (detail: the `Error`). When it
  * opens the reel itself, it also dispatches `reel-frame` (detail: the frame index) on every frame
- * shown. `reel-error` also fires, with a "reel disposed" error, when the element restarts or leaves
+ * shown. A rung picked from `manifest` that the decoder refuses (`E5`) is picked again without
+ * its codec, with a `W16` warning, and `reel-error` fires only when no rung is left. `reel-error` also fires, with a "reel disposed" error, when the element restarts or leaves
  * the page before its reel is ready, which an element already in the markup does as it upgrades.
  *
  * With `pool` or `reels` the `poster` attribute is not shown, and `reel-ready` fires on each
@@ -95,6 +97,8 @@ export class ScrubReelElement extends HTMLElement {
 	#offPool: Array<() => void> = [];
 	#detach: (() => void) | null = null;
 	#pooled = false;
+	#refused = new Set<ReelCodec>();
+	#refusedFor = '';
 
 	constructor() {
 		super();
@@ -173,13 +177,23 @@ export class ScrubReelElement extends HTMLElement {
 			return;
 		}
 
+		let picked: PickedReel | null = null;
 		try {
 			if (!url) {
 				const manifestUrl = this.getAttribute('manifest');
 				if (!manifestUrl) return;
-				const picked = await pickReel(manifestUrl, this.getAttribute('reel') ?? undefined, {
-					base: this.getAttribute('base') ?? undefined
-				});
+				const id = this.getAttribute('reel') ?? undefined;
+				const base = this.getAttribute('base') ?? undefined;
+				const asked = `${manifestUrl} ${id ?? ''} ${base ?? ''}`;
+				if (asked !== this.#refusedFor) {
+					this.#refused.clear();
+					this.#refusedFor = asked;
+				}
+				picked = await pickReel(manifestUrl, id, { base });
+				if (this.#refused.size) {
+					const codecs = picked.support.codecs.filter((c) => !this.#refused.has(c));
+					picked = await pickReel(manifestUrl, id, { base, codecs });
+				}
 				if (generation !== this.#generation) return;
 				if (!posterAttr) this.#poster.src = picked.poster;
 				this.#poster.hidden = false;
@@ -215,9 +229,20 @@ export class ScrubReelElement extends HTMLElement {
 				},
 				() => {}
 			);
+			const opened = url;
+			const codec = picked?.variant?.codec;
 			reel.ready.then(
 				() => this.dispatchEvent(new CustomEvent('reel-ready', { detail: reel })),
-				(error) => this.dispatchEvent(new CustomEvent('reel-error', { detail: error }))
+				(error) => {
+					const refused = error instanceof ReelError && error.code === 'E5';
+					if (picked && codec && refused && generation === this.#generation) {
+						this.#refused.add(codec);
+						log(session.logger, 'warn', 'W16', picked.id, opened, codec);
+						void this.#start();
+						return;
+					}
+					this.dispatchEvent(new CustomEvent('reel-error', { detail: error }));
+				}
 			);
 		} catch (error) {
 			this.dispatchEvent(new CustomEvent('reel-error', { detail: error }));

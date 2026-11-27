@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { parseContentRange, parseContentRangeTotal } from './http';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { parseContentRange, parseContentRangeTotal, sameOrigin } from './http';
 import {
 	ByteRanges,
 	SEEK_MIN_GAIN,
@@ -392,6 +392,163 @@ describe("SourceCache: the browser's HTTP cache", () => {
 	});
 });
 
+describe('SourceCache: hosts that compress, and hosts that misparse the suffix form', () => {
+	const page = 'https://site.example/index.html';
+	beforeEach(() => {
+		vi.stubGlobal('location', { href: page, origin: 'https://site.example' });
+	});
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	/** What each request carried, then the answer `serve` gives it. */
+	const recording = (serve: (range: string | null, init?: RequestInit) => Promise<Response>) => {
+		const asked: Array<string | null> = [];
+		const fetchFn = ((_input: RequestInfo | URL, init?: RequestInit) => {
+			const range = (init?.headers as Record<string, string> | undefined)?.Range ?? null;
+			asked.push(range);
+			return serve(range, init);
+		}) as typeof fetch;
+		return { asked, fetchFn };
+	};
+
+	it('asks for a same-origin body with Range: bytes=0-, and a cross-origin one without', async () => {
+		expect(sameOrigin('/reels/a.reel')).toBe(true);
+		expect(sameOrigin('https://site.example/reels/a.reel')).toBe(true);
+		expect(sameOrigin('https://cdn.example/reels/a.reel')).toBe(false);
+
+		const file = fakeReel({ frameCount: 10, frameLen: 100 });
+		const own = rangeServer(file, { auto: true });
+		const { asked: ownAsked, fetchFn: ownFetch } = recording((_r, init) => own.fetchFn('', init));
+		await cache.open('https://site.example/reels/a.reel', undefined, ownFetch).complete;
+		expect(ownAsked.slice(0, 2)).toEqual(['bytes=0-', 'bytes=-65536']);
+
+		const cdn = rangeServer(file, { auto: true });
+		const { asked: cdnAsked, fetchFn: cdnFetch } = recording((_r, init) => cdn.fetchFn('', init));
+		await cache.open('https://cdn.example/reels/a.reel', undefined, cdnFetch).complete;
+		expect(cdnAsked.slice(0, 2)).toEqual([null, 'bytes=-65536']);
+	});
+
+	it('loads in pieces from a same-origin host that compresses unranged answers', async () => {
+		const warned: string[] = [];
+		const logged = new SourceCache({ logger: { warn: (...said) => warned.push(said.join(' ')) } });
+		const file = bigAf();
+		const server = rangeServer(file);
+		// GitHub Pages: an unranged GET of octet-stream comes back gzipped, so its Content-Length
+		// is the compressed size. A ranged one comes back as it is.
+		const { fetchFn } = recording(async (range, init) => {
+			const response = await server.fetchFn('', init);
+			if (range !== null) return response;
+			const headers = new Headers(response.headers);
+			headers.set('content-length', String(Math.floor(file.bytes.byteLength / 3)));
+			return new Response(response.body, { status: 200, headers });
+		});
+		const source = logged.open('https://site.example/reels/big.reel', undefined, fetchFn);
+
+		server.find('bytes=-65536')!.finish();
+		server.find('bytes=0-')!.feed(20 * 1024);
+		const header = await source.header;
+		expect(source.completed).toBe(false);
+		expect(header.header.totalFrames).toBe(200);
+
+		server.find('bytes=0-')!.finish();
+		await source.complete;
+		expectSameBytes(new Uint8Array(header.buffer), file.bytes);
+		expect(warned).toEqual([]);
+	});
+
+	it('takes a 206 body that stops short of the end, and fetches the rest', async () => {
+		const file = fakeReel({ frameCount: 40, gop: 10, frameLen: 2048 });
+		const size = file.bytes.byteLength;
+		const server = rangeServer(file, { auto: true });
+		// A host that caps an open-ended range: bytes=0- gets the first 16 KB, as a 206.
+		const { asked, fetchFn } = recording(async (range, init) => {
+			if (range !== 'bytes=0-') return server.fetchFn('', init);
+			const cut = 16 * 1024;
+			return new Response(new Uint8Array(file.bytes.subarray(0, cut)), {
+				status: 206,
+				headers: { 'content-range': `bytes 0-${cut - 1}/${size}`, 'content-length': String(cut) }
+			});
+		});
+		const source = cache.open('https://site.example/reels/capped.reel', undefined, fetchFn);
+		// The capped body lands whole before the tail has answered, and the rest comes by range.
+		await source.complete;
+		const { buffer } = await source.header;
+		expectSameBytes(new Uint8Array(buffer), file.bytes);
+		expect(asked).toContain(`bytes=${16 * 1024}-`);
+	});
+
+	it('asks again from the explicit offset when the suffix form is answered with the head', async () => {
+		const warned: string[] = [];
+		const logged = new SourceCache({ logger: { warn: (...said) => warned.push(said.join(' ')) } });
+		const file = bigAf();
+		const size = file.bytes.byteLength;
+		const server = rangeServer(file, { auto: true });
+		// sirv, behind `vite preview`: bytes=-65536 reads as bytes=0-65536.
+		const misparse = (range: string | null, init?: RequestInit) =>
+			range === 'bytes=-65536'
+				? Promise.resolve(
+						new Response(new Uint8Array(file.bytes.subarray(0, 65537)), {
+							status: 206,
+							headers: { 'content-range': `bytes 0-65536/${size}` }
+						})
+					)
+				: server.fetchFn('', init);
+		const one = recording(misparse);
+		const source = logged.open('https://site.example/reels/one.reel', undefined, one.fetchFn);
+		const header = await source.header;
+		expect(header.header.totalFrames).toBe(200);
+		await source.complete;
+		expect(one.asked).toContain(`bytes=${size - 65536}-`);
+
+		const two = recording(misparse);
+		await logged.open('https://site.example/reels/two.reel', undefined, two.fetchFn).complete;
+
+		// Once per host, with the span the host gave; a host that answers well says nothing.
+		expect(warned).toEqual([
+			`W17 https://site.example/reels/one.reel R9 65536 bytes 0-65536/${size}`
+		]);
+		const good = rangeServer(file, { auto: true });
+		await logged.open('https://other.example/reels/good.reel', undefined, good.fetchFn).complete;
+		expect(warned).toHaveLength(1);
+	});
+
+	it('falls back whole, as before, when the second ask is misanswered too', async () => {
+		const warned: string[] = [];
+		const logged = new SourceCache({
+			tailBytes: 64,
+			logger: { warn: (...said) => warned.push(said.join(' ')) }
+		});
+		const file = fakeReel({ frameCount: 6, frameLen: 100 });
+		const size = file.bytes.byteLength;
+		const body = controlledBody(file.bytes);
+		// Every range but the body's is answered with the head of the file.
+		const { asked, fetchFn } = recording(async (range) =>
+			range === 'bytes=0-'
+				? new Response(
+						new ReadableStream({
+							async start(controller) {
+								for await (const chunk of (await body.input).chunks) controller.enqueue(chunk);
+								controller.close();
+							}
+						}),
+						{ status: 206, headers: { 'content-range': `bytes 0-${size - 1}/${size}` } }
+					)
+				: new Response(new Uint8Array(file.bytes.subarray(0, 64)), {
+						status: 206,
+						headers: { 'content-range': `bytes 0-63/${size}` }
+					})
+		);
+		const source = logged.open('https://site.example/reels/bad.reel', undefined, fetchFn);
+		body.feed(100);
+		await settle(40);
+		expect(asked).toEqual(['bytes=0-', 'bytes=-64', `bytes=${size - 64}-`]);
+		body.finish();
+		await source.complete;
+		expect(warned).toEqual([`W3 https://site.example/reels/bad.reel R9 64 bytes 0-63/${size}`]);
+	});
+});
+
 describe('SourceCache: keepTails', () => {
 	const tailsAsked = (server: ReturnType<typeof rangeServer>) =>
 		server.ranges.filter((range) => range !== null && range.startsWith('bytes=-')).length;
@@ -523,7 +680,9 @@ describe('responseTail', () => {
 		});
 		const tail = await responseTail(response, 64);
 		expect(tail.bytes).toBeNull();
-		expect(tail.total).toBeNull();
+		// The size is right even when the span is not: it is where a second ask starts from.
+		expect(tail.total).toBe(size);
+		expect(tail.why).toBe(`R9 64 bytes 0-63/${size}`);
 	});
 
 	it('rejects a 200 (Range ignored) without reading the body', async () => {
