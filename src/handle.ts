@@ -41,6 +41,14 @@ export interface ReelOptions {
 	hardwareAcceleration?: HardwareAcceleration;
 	/** Default: the session's `backwardSeek`. See `BackwardSeek`. */
 	backwardSeek?: BackwardSeek;
+	/**
+	 * How many decoded frames to keep, so that a step back onto one shows it with no decode. A
+	 * backward request decodes from the keyframe before it, and the last `keepFrames` frames of that
+	 * walk are kept, the target included. The copies nearest the latest request stay. Each one costs
+	 * width × height × 4 bytes of memory, about 8 MB at 1920×1080: keep it at the GOP or less, and
+	 * small on phones. Default: the session's `keepFrames`, 0 unless set, which keeps none.
+	 */
+	keepFrames?: number;
 	/** The frame the reel first shows, 0..1. Same as `setProgress()` right after opening. */
 	initialProgress?: number;
 	/**
@@ -203,7 +211,9 @@ const EMPTY_DIAGNOSTICS: ReelDiagnostics = {
 	queue: null,
 	reopens: 0,
 	backwardSeek: 'resync',
-	stats: { configures: 0, decodes: 0, dropped: 0, displayed: 0 }
+	keepFrames: 0,
+	kept: 0,
+	stats: { configures: 0, decodes: 0, dropped: 0, displayed: 0, reused: 0 }
 };
 
 export class ReelHandle implements Reel {
@@ -289,7 +299,8 @@ export class ReelHandle implements Reel {
 			onProgress: this.#options.onProgress,
 			signal: this.#options.signal,
 			hardwareAcceleration: this.#options.hardwareAcceleration ?? defaults.hardwareAcceleration,
-			backwardSeek: this.#backwardSeek ?? defaults.backwardSeek
+			backwardSeek: this.#backwardSeek ?? defaults.backwardSeek,
+			keepFrames: this.#options.keepFrames ?? defaults.keepFrames
 		};
 	}
 

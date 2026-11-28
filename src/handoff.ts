@@ -7,7 +7,10 @@
  */
 export interface ReelHandoff {
 	url: string;
-	/** `fetch(url)` */
+	/**
+	 * `fetch(url)`, or on the page's own origin `fetch(url, { headers: { Range: 'bytes=0-' } })`,
+	 * which a host that compresses plain answers sends uncompressed.
+	 */
 	body: Promise<Response>;
 	/**
 	 * `fetch(url, { headers: { Range: 'bytes=-65536' }, cache: 'no-store' })`. The suffix length

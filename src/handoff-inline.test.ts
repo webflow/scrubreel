@@ -113,6 +113,25 @@ describe('startHandoff', () => {
 		]);
 	});
 
+	it("asks for a body on the page's own origin with Range: bytes=0-, so it comes uncompressed", () => {
+		vi.stubGlobal('location', { href: 'https://site.example/', origin: 'https://site.example' });
+		try {
+			const ranges: Array<string | null> = [];
+			const fetchFn = ((_input: RequestInfo | URL, init?: RequestInit) => {
+				ranges.push((init?.headers as Record<string, string> | undefined)?.Range ?? null);
+				return Promise.resolve(new Response(new Uint8Array(4)));
+			}) as typeof fetch;
+
+			startReelHandoff('/reels/hero.reel', {}, fetchFn);
+			startReelHandoff('https://cdn.example/reels/hero.reel', {}, fetchFn);
+
+			// A cross-origin body is asked for plainly: a Range there would need a preflight.
+			expect(ranges).toEqual(['bytes=0-', 'bytes=-65536', null, 'bytes=-65536']);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it('defaults to the first reel and honors codec and target overrides', async () => {
 		expect(await startHandoff({ manifest: '/m/manifest.json' }, deps())).toBe(
 			'/m/hero-1280-h265.reel?v=1'

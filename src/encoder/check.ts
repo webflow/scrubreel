@@ -7,6 +7,11 @@ export interface CheckReport {
 	suffix: { status: number; contentRange: string | null; ok: boolean };
 	/** The answer to `bytes=0-0`. `ok`: a 206 for that byte, as seeking needs. */
 	head: { status: number; contentRange: string | null; ok: boolean };
+	/**
+	 * Asked only when the suffix answer gave the size but the wrong span: the answer to
+	 * `bytes=<size - N>-`, the second ask the player makes there. `ok`: a 206 from that offset.
+	 */
+	reask: { status: number; contentRange: string | null; ok: boolean } | null;
 	acceptRanges: string | null;
 	contentType: string | null;
 	contentEncoding: string | null;
@@ -31,8 +36,10 @@ async function probe(url: string, range: string, fetchFn: typeof fetch) {
 }
 
 /**
- * Test with two ranged GETs how a host answers Range for a `.reel`. It sends no `Origin` and no
- * unranged GET, so it sees neither a CORS policy nor compression of the body.
+ * Test with ranged GETs how a host answers Range for a `.reel`: the suffix form, a bounded range,
+ * and, when the suffix form is misparsed, the explicit offset the player asks for next. It sends
+ * no `Origin` and no unranged GET, so it sees neither a CORS policy nor how the host compresses an
+ * unranged body, which matters only for a reel on another origin.
  */
 export async function checkRange(url: string, fetchFn: typeof fetch = fetch): Promise<CheckReport> {
 	const suffix = await probe(url, `bytes=-${REEL_TAIL_BYTES}`, fetchFn);
@@ -46,6 +53,11 @@ export async function checkRange(url: string, fetchFn: typeof fetch = fetch): Pr
 		suffixRange.total !== null &&
 		suffixRange.start === Math.max(0, suffixRange.total - REEL_TAIL_BYTES);
 	const headOk = head.status === 206 && !!headRange && headRange.start === 0 && headRange.end === 0;
+	const misparsed = !suffixOk && suffix.status === 206 && suffixRange?.total != null;
+	const from = misparsed ? Math.max(0, suffixRange!.total! - REEL_TAIL_BYTES) : -1;
+	const again = misparsed ? await probe(url, `bytes=${from}-`, fetchFn) : null;
+	const againRange = again ? parseContentRange(again.headers.get('content-range')) : null;
+	const againOk = !!again && again.status === 206 && againRange?.start === from;
 	const encoding = suffix.headers.get('content-encoding');
 	const type = suffix.headers.get('content-type');
 	const verdicts: string[] = [];
@@ -55,7 +67,11 @@ export async function checkRange(url: string, fetchFn: typeof fetch = fetch): Pr
 		suffixOk
 			? 'suffix range: 206 from the end of the file, progressive path available'
 			: suffix.status === 206
-				? `suffix range: 206 but the wrong span (asked the last ${REEL_TAIL_BYTES} bytes, got ${span(suffixSpan)}); the server misparses bytes=-N, so whole-file fallback`
+				? `suffix range: 206 but the wrong span (asked the last ${REEL_TAIL_BYTES} bytes, got ${span(suffixSpan)}); the server misparses bytes=-N, so ${
+						againOk
+							? `the player asks again with bytes=${from}-, which works: progressive, one more request per reel`
+							: 'whole-file fallback'
+					}`
 				: `suffix range: ${suffix.status}, Range ignored; whole-file fallback`
 	);
 	verdicts.push(
@@ -67,7 +83,7 @@ export async function checkRange(url: string, fetchFn: typeof fetch = fetch): Pr
 	);
 	if (encoding && encoding !== 'identity') {
 		verdicts.push(
-			`content-encoding: ${encoding}; compression breaks the final-size buffer, so disable it for .reel`
+			`content-encoding: ${encoding} on a ranged answer; compression breaks the final-size buffer, so disable it for .reel`
 		);
 	}
 	if (!type?.trim()) {
@@ -94,6 +110,9 @@ export async function checkRange(url: string, fetchFn: typeof fetch = fetch): Pr
 			ok: suffixOk
 		},
 		head: { status: head.status, contentRange: head.headers.get('content-range'), ok: headOk },
+		reask: again
+			? { status: again.status, contentRange: again.headers.get('content-range'), ok: againOk }
+			: null,
 		acceptRanges: suffix.headers.get('accept-ranges'),
 		contentType: type,
 		contentEncoding: encoding,

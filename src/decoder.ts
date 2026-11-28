@@ -22,6 +22,8 @@ export interface DecoderDeps {
 	 * asks for reduced motion.
 	 */
 	hold?: () => boolean;
+	/** @internal How a kept frame is copied. Default: drawn to an `OffscreenCanvas`. */
+	copy?: (frame: VideoFrame) => VideoFrame;
 }
 
 /**
@@ -42,12 +44,28 @@ export interface DecoderOptions {
 	onProgress?: (loaded: number, total: number) => void;
 	signal?: AbortSignal;
 	backwardSeek?: BackwardSeek;
+	/** See `ReelOptions.keepFrames`. Default 0. */
+	keepFrames?: number;
 }
 
 const MAX_QUEUE = 24;
 const MAX_REOPENS = 3;
 const DRAIN_DELAY_MS = 50;
 const PACE = 2;
+
+function canvasCopier(): (frame: VideoFrame) => VideoFrame {
+	let context: OffscreenCanvasRenderingContext2D | null = null;
+	return (frame) => {
+		const width = frame.displayWidth;
+		const height = frame.displayHeight;
+		if (!context || context.canvas.width !== width || context.canvas.height !== height) {
+			context = new OffscreenCanvas(width, height).getContext('2d', { alpha: false });
+			if (!context) throw new Error('OffscreenCanvas has no 2d context');
+		}
+		context.drawImage(frame, 0, 0);
+		return new VideoFrame(context.canvas, { timestamp: frame.timestamp });
+	};
+}
 
 export class ReelDecoder {
 	readonly mode = 'main' as const;
@@ -89,7 +107,12 @@ export class ReelDecoder {
 	#reopens = 0;
 	#backwardSeek: BackwardSeek;
 	#hold: () => boolean;
-	#stats = { configures: 0, decodes: 0, dropped: 0, displayed: 0 };
+	#keepFrames: number;
+	#copyFrame: ((frame: VideoFrame) => VideoFrame) | null;
+	#kept = new Map<number, VideoFrame>();
+	#keep = new Set<number>();
+	#owed: number[] = [];
+	#stats = { configures: 0, decodes: 0, dropped: 0, displayed: 0, reused: 0 };
 
 	constructor(url: string, options: DecoderOptions, deps: DecoderDeps) {
 		this.#url = url;
@@ -98,6 +121,8 @@ export class ReelDecoder {
 		this.#logger = deps.logger === undefined ? null : deps.logger;
 		this.#backwardSeek = options.backwardSeek ?? 'resync';
 		this.#hold = deps.hold ?? (() => false);
+		this.#keepFrames = Math.max(0, Math.floor(options.keepFrames ?? 0)) || 0;
+		this.#copyFrame = this.#keepFrames > 0 ? (deps.copy ?? canvasCopier()) : null;
 		this.ready = this.#init().then(
 			() => {
 				if (!this.#disposed) this.#setState('ready');
@@ -168,6 +193,7 @@ export class ReelDecoder {
 				log(this.#logger, 'error', 'W14', this.#url, error);
 				this.#settle();
 				this.#fed = null;
+				this.#forgetOwed();
 			}
 		});
 		decoder.ondequeue = () => this.#paced();
@@ -187,12 +213,14 @@ export class ReelDecoder {
 		this.#reopens++;
 		this.#settle();
 		this.#fed = null;
+		this.#forgetOwed();
 		this.#flushing = false;
 		return this.#openDecoder(config);
 	}
 
 	#onFrame(frame: VideoFrame): void {
 		const index = this.#indexByTimestamp.get(frame.timestamp);
+		if (this.#keepFrames > 0 && index !== undefined && !this.#disposed) this.#landed(frame, index);
 
 		if (this.#disposed || index === undefined || !this.#wanted(index)) {
 			this.#stats.dropped++;
@@ -214,6 +242,52 @@ export class ReelDecoder {
 		}
 		this.#paced();
 		for (const fn of [...this.#shownListeners]) fn(index);
+	}
+
+	#landed(frame: VideoFrame, index: number): void {
+		const at = this.#owed.indexOf(index);
+		if (at >= 0) this.#owed.splice(0, at + 1);
+		if (!this.#keep.delete(index) || this.#kept.has(index) || !this.#copyFrame) return;
+		let copy: VideoFrame;
+		try {
+			copy = this.#copyFrame(frame);
+		} catch (error) {
+			log(this.#logger, 'warn', 'W18', this.#url, error);
+			this.#keepFrames = 0;
+			this.#copyFrame = null;
+			this.#forgetOwed();
+			return;
+		}
+		this.#kept.set(index, copy);
+		while (this.#kept.size > this.#keepFrames) {
+			const near = this.#requested ?? index;
+			let far = index;
+			for (const kept of this.#kept.keys()) {
+				if (Math.abs(kept - near) > Math.abs(far - near)) far = kept;
+			}
+			this.#kept.get(far)?.close();
+			this.#kept.delete(far);
+		}
+	}
+
+	#showKept(index: number, kept: VideoFrame): void {
+		const copy = kept.clone();
+		try {
+			this.#options.process(copy, index);
+			this.#displayed = index;
+			this.#shownAsk = ++this.#asks;
+			this.#stats.displayed++;
+			this.#stats.reused++;
+		} finally {
+			copy.close();
+			this.#settle();
+		}
+		for (const fn of [...this.#shownListeners]) fn(index);
+	}
+
+	#forgetOwed(): void {
+		this.#owed.length = 0;
+		this.#keep.clear();
 	}
 
 	#wanted(index: number): boolean {
@@ -321,9 +395,19 @@ export class ReelDecoder {
 			this.#settle();
 			return;
 		}
+		const kept = this.#kept.get(effective);
+		if (kept) {
+			this.#showKept(effective, kept);
+			return;
+		}
 
 		this.#pending = effective;
 		this.#asked.set(effective, ++this.#asks);
+		if (this.#keepFrames > 0 && this.#owed.includes(effective)) {
+			this.#behind = false;
+			this.#scheduleDrain();
+			return;
+		}
 		this.#feed();
 	}
 
@@ -365,6 +449,12 @@ export class ReelDecoder {
 			decoder.configure(this.#config!);
 			this.#stats.configures++;
 			this.#fed = null;
+			this.#forgetOwed();
+		}
+		if (this.#keepFrames > 0) {
+			for (let i = Math.max(keyIndex, effective - this.#keepFrames + 1); i <= effective; i++) {
+				if (!this.#kept.has(i)) this.#keep.add(i);
+			}
 		}
 		this.#decodeRange(keyIndex, effective);
 		this.#scheduleDrain();
@@ -421,6 +511,7 @@ export class ReelDecoder {
 			for (let i = from; i <= to; i++) {
 				const meta = header.frames[i];
 				if (!meta) break;
+				if (this.#keepFrames > 0) this.#owed.push(i);
 				decoder.decode(
 					new EncodedVideoChunk({
 						type: meta.ty,
@@ -435,6 +526,7 @@ export class ReelDecoder {
 			log(this.#logger, 'warn', 'W7', this.#url, error);
 			this.#fed = null;
 			this.#settle();
+			this.#forgetOwed();
 		}
 	}
 
@@ -493,6 +585,8 @@ export class ReelDecoder {
 			queue: this.#decoder?.decodeQueueSize ?? null,
 			reopens: this.#reopens,
 			backwardSeek: this.#backwardSeek,
+			keepFrames: this.#keepFrames,
+			kept: this.#kept.size,
 			stats: { ...this.#stats }
 		};
 	}
@@ -529,6 +623,10 @@ export class ReelDecoder {
 		}
 		this.#decoder = null;
 		this.#config = null;
+		for (const kept of this.#kept.values()) kept.close();
+		this.#kept.clear();
+		this.#forgetOwed();
+		this.#copyFrame = null;
 		this.#samples = [];
 		this.#indexByTimestamp.clear();
 		this.#settle();
@@ -598,10 +696,20 @@ export interface ReelDiagnostics {
 	 */
 	reopens: number;
 	backwardSeek: BackwardSeek;
+	/** How many decoded frames this reel may keep. 0 when it keeps none. See `ReelOptions.keepFrames`. */
+	keepFrames: number;
+	/** How many decoded frames it keeps now. */
+	kept: number;
 	/**
 	 * Counts since the decoder was created: `VideoDecoder` configures, chunks fed, outputs not
 	 * delivered (the frames a GOP walk passes through, and requests a later one has overtaken on
-	 * screen), frames delivered.
+	 * screen), frames delivered, and of those, frames delivered from a kept copy.
 	 */
-	stats: { configures: number; decodes: number; dropped: number; displayed: number };
+	stats: {
+		configures: number;
+		decodes: number;
+		dropped: number;
+		displayed: number;
+		reused: number;
+	};
 }

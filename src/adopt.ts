@@ -1,6 +1,6 @@
 import { discardHandoff, validateHandoff, type ReelHandoff } from './handoff';
 import { parseContentRange } from './http';
-import { fail, log, type ReelLogger } from './log';
+import { fail, log, toWire, type ReelLogger } from './log';
 import type { ToWorker } from './protocol';
 import type { MainThread } from './session';
 import type { SourceCache } from './source';
@@ -61,11 +61,21 @@ function pump(post: Post, handoff: ReelHandoff, tailBytes: number): void {
 
 	handoff.tail
 		.then(async (response) => {
-			const range = parseContentRange(response.headers.get('content-range'));
-			const start = range && range.total !== null ? Math.max(0, range.total - tailBytes) : -1;
-			if (response.status !== 206 || !range || range.total === null || range.start !== start) {
+			const contentRange = response.headers.get('content-range');
+			const range = parseContentRange(contentRange);
+			const total = range?.total ?? null;
+			const start = total !== null ? Math.max(0, total - tailBytes) : -1;
+			if (response.status !== 206 || !range || total === null || range.start !== start) {
 				void response.body?.cancel().catch(() => {});
-				post({ t: 'pump-tail', url, status: response.status, total: null, buffer: null });
+				const misparsed = response.status === 206 && total !== null;
+				post({
+					t: 'pump-tail',
+					url,
+					status: response.status,
+					total: misparsed ? total : null,
+					buffer: null,
+					why: misparsed ? `R9 ${tailBytes} ${contentRange}` : undefined
+				});
 				return;
 			}
 			const bytes = await response.arrayBuffer();
@@ -81,11 +91,13 @@ function pump(post: Post, handoff: ReelHandoff, tailBytes: number): void {
 				throw fail('E32');
 			}
 			const lengthHeader = response.headers.get('content-length');
+			const contentRange = parseContentRange(response.headers.get('content-range'));
 			post({
 				t: 'pump-body-meta',
 				url,
 				status: response.status,
-				contentLength: lengthHeader ? Number(lengthHeader) || null : null
+				contentLength: lengthHeader ? Number(lengthHeader) || null : null,
+				total: response.status === 206 && contentRange?.start === 0 ? contentRange.total : null
 			});
 			if (!response.body) {
 				const buffer = await response.arrayBuffer();
@@ -110,11 +122,5 @@ function pump(post: Post, handoff: ReelHandoff, tailBytes: number): void {
 			}
 			post({ t: 'pump-body-done', url });
 		})
-		.catch((error) =>
-			post({
-				t: 'pump-body-error',
-				url,
-				message: error instanceof Error ? error.message : String(error)
-			})
-		);
+		.catch((error) => post({ t: 'pump-body-error', url, ...toWire(error) }));
 }

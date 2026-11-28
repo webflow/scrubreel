@@ -5,6 +5,7 @@ export { ReelSession, WorkerLostError } from './session';
 export type { DecodeMode, SessionOptions } from './session';
 export type { ProgressTarget, Reel, ReelMode, ReelOptions, ReelState } from './handle';
 export type { BackwardSeek, DecoderState, ReelDiagnostics } from './decoder';
+export { ReelError } from './log';
 export type { ReelLogger } from './log';
 export type { FetchInit } from './source';
 export type { ReelChunkType, ReelFrameMeta, ReelHeader, ReelMarker } from './container';

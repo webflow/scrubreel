@@ -61,6 +61,7 @@ export function pageDeps(): HandoffDeps {
 /**
  * Start `url`'s two fetches, the body and a suffix Range request for its last `tailBytes` bytes,
  * and park them in `registry` under `url`. Returns the entry. `tailBytes` must equal the session's.
+ * On the page's own origin the body is asked for with `Range: bytes=0-`, so it comes uncompressed.
  */
 export function startReelHandoff(
 	url: string,
@@ -69,7 +70,17 @@ export function startReelHandoff(
 	tailBytes = 65536
 ): { url: string; body: Promise<Response>; tail: Promise<Response>; abort: () => void } {
 	const controller = new AbortController();
-	const body = fetchFn(url, { signal: controller.signal, priority: 'high' } as RequestInit);
+	let own = false;
+	try {
+		own = new URL(url, location.href).origin === location.origin;
+	} catch {
+		/* no page to be on the origin of */
+	}
+	const body = fetchFn(url, {
+		signal: controller.signal,
+		priority: 'high',
+		...(own ? { headers: { Range: 'bytes=0-' } } : {})
+	} as RequestInit);
 	const tail = fetchFn(url, {
 		signal: controller.signal,
 		headers: { Range: `bytes=-${tailBytes}` },

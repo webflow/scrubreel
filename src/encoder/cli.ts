@@ -17,7 +17,7 @@ import {
 	type LadderReel
 } from './encode';
 import { buildManifest, writeManifest } from './manifest';
-import { muxReel, type RangeMode } from './mux';
+import { checkRegions, muxReel, type RangeMode, type RegionOfInterest } from './mux';
 import { formatReport, inspectReel } from './inspect';
 import { consoleLogger, silentLogger } from './runner';
 
@@ -33,6 +33,7 @@ export type Command =
 			gop: number;
 			crf: number;
 			range: RangeMode;
+			roi?: RegionOfInterest[];
 	  }
 	| { command: 'inspect'; file: string; json: boolean; frames: boolean }
 	| { command: 'check'; url: string }
@@ -54,6 +55,8 @@ export const HELP = `scrubreel ${pkg.version}
       --marker [id:]name=start[-end]   a named stop; repeatable; a keyframe is forced at each start
       --no-align-keyframes   keep the plain GOP cadence even with markers
       --alpha                sources carry alpha: stacked color-over-matte frames, PNG posters
+      --roi x,y,w,h,q        repeatable; a region of the frame (fractions 0..1) and its quantizer
+                             offset (-1 best .. 1 worst), for the h264 and h265 rungs
       --poster-quality <q>   JPEG -q:v; default 5
       --no-cachebust         omit ?v=<hash8> from manifest file names
       --manifest-name <f>    default manifest.json
@@ -64,7 +67,7 @@ export const HELP = `scrubreel ${pkg.version}
                              tmpDir, ...), plus "reels": [{ id, source, reverse, crf }]; flags win
       --quiet
   scrubreel manifest <dir> [--no-cachebust] [--name manifest.json]
-  scrubreel mux <input> <output.reel> [--width 1080] [--codec h264] [--gop 5] [--crf 28] [--range auto]
+  scrubreel mux <input> <output.reel> [--width 1080] [--codec h264] [--gop 5] [--crf 28] [--range auto] [--roi x,y,w,h,q]
   scrubreel inspect <file.reel> [--json] [--frames]
   scrubreel check <url>
   scrubreel --help | --version
@@ -109,6 +112,21 @@ export function parseMarkerArg(arg: string): { id?: string; marker: ReelMarker }
 	return m[1] ? { id: m[1], marker } : { marker };
 }
 
+export function parseRoiArg(arg: string): RegionOfInterest {
+	const parts = arg.split(',').map((part) => part.trim());
+	const n = parts.map(Number);
+	if (
+		parts.length !== 5 ||
+		parts.some((part) => part === '') ||
+		n.some((v) => !Number.isFinite(v))
+	) {
+		throw new Error(`--roi expects x,y,w,h,q, got "${arg}"`);
+	}
+	const region = { x: n[0], y: n[1], w: n[2], h: n[3], q: n[4] };
+	checkRegions([region]);
+	return region;
+}
+
 function parseRange(value: string | undefined): RangeMode {
 	if (value === undefined || value === 'auto') return 'auto';
 	if (value === 'tv' || value === 'pc') return value;
@@ -151,6 +169,7 @@ export async function parseCli(argv: string[]): Promise<Command> {
 				marker: { type: 'string', multiple: true },
 				'align-keyframes': { type: 'boolean' },
 				alpha: { type: 'boolean' },
+				roi: { type: 'string', multiple: true },
 				'poster-quality': { type: 'string' },
 				cachebust: { type: 'boolean' },
 				'manifest-name': { type: 'string' },
@@ -220,6 +239,7 @@ export async function parseCli(argv: string[]): Promise<Command> {
 			markers: globalMarkers.length ? globalMarkers : undefined,
 			alignKeyframes: values['align-keyframes'] === false ? false : config.alignKeyframes,
 			alpha: values.alpha ? 'stacked' : config.alpha,
+			roi: values.roi?.length ? values.roi.map(parseRoiArg) : config.roi,
 			posterQuality:
 				values['poster-quality'] !== undefined
 					? num(values['poster-quality'], 'poster-quality')
@@ -259,7 +279,8 @@ export async function parseCli(argv: string[]): Promise<Command> {
 				codec: { type: 'string' },
 				gop: { type: 'string' },
 				crf: { type: 'string' },
-				range: { type: 'string' }
+				range: { type: 'string' },
+				roi: { type: 'string', multiple: true }
 			}
 		});
 		const [input, output] = positionals;
@@ -274,7 +295,8 @@ export async function parseCli(argv: string[]): Promise<Command> {
 			codec,
 			gop: num(values.gop, 'gop', 5),
 			crf: num(values.crf, 'crf', 28),
-			range: parseRange(values.range)
+			range: parseRange(values.range),
+			roi: values.roi?.length ? values.roi.map(parseRoiArg) : undefined
 		};
 	}
 
@@ -341,7 +363,8 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
 				codec: parsed.codec,
 				gop: parsed.gop,
 				crf: parsed.crf,
-				range: parsed.range
+				range: parsed.range,
+				roi: parsed.roi
 			});
 			console.log(`${result.path}: ${result.bytes} bytes, ${result.header?.totalFrames} frames`);
 			return 0;
@@ -360,6 +383,9 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
 			console.log(`${report.url}`);
 			console.log(`  suffix range   ${report.suffix.status} ${report.suffix.contentRange ?? ''}`);
 			console.log(`  bounded range  ${report.head.status} ${report.head.contentRange ?? ''}`);
+			if (report.reask) {
+				console.log(`  second ask     ${report.reask.status} ${report.reask.contentRange ?? ''}`);
+			}
 			console.log(`  accept-ranges  ${report.acceptRanges ?? '-'}`);
 			console.log(`  content-type   ${report.contentType || '-'}`);
 			console.log(`  encoding       ${report.contentEncoding ?? '-'}`);

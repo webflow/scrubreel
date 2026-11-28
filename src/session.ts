@@ -4,7 +4,7 @@ import type { BackwardSeek, DecoderOptions, DecoderState, ReelDiagnostics } from
 import { ReelHandle, type Reel, type ReelOptions } from './handle';
 import { takeHandoff } from './handoff';
 import { withTimeout } from './internal/timeout';
-import { consoleLogger, fail, log, message, type ReelLogger } from './log';
+import { consoleLogger, fail, fromWire, log, ReelError, type ReelLogger } from './log';
 import type { FetchInit, FromWorker, ToWorker } from './protocol';
 import { cacheApiStore, type ReelStore } from './persist';
 import type { SourceCache } from './source';
@@ -48,6 +48,8 @@ export interface SessionOptions {
 	hardwareAcceleration?: HardwareAcceleration;
 	/** Default `'resync'`. See `BackwardSeek`. */
 	backwardSeek?: BackwardSeek;
+	/** Default 0: none. See `ReelOptions.keepFrames`. */
+	keepFrames?: number;
 	/**
 	 * The `fetch` reels are downloaded with on the main thread. The worker ignores it. The request
 	 * for a reel's header carries `cache: 'no-store'`, which a replacement must pass on.
@@ -91,13 +93,14 @@ export interface SessionOptions {
 }
 
 /**
- * The decode worker is unavailable or gone. Under `mode: 'worker'`, reels and prefetches reject
- * with it when the worker cannot start; under `'auto'` they fall back to the main thread instead.
- * A prefetch pending in the worker at `dispose()` rejects with it too.
+ * The decode worker is unavailable or gone: a `ReelError` whose code is `E34` and whose one value
+ * is the reason. Under `mode: 'worker'`, reels and prefetches reject with it when the worker
+ * cannot start; under `'auto'` they fall back to the main thread instead. A prefetch pending in
+ * the worker at `dispose()` rejects with it too.
  */
-export class WorkerLostError extends Error {
-	constructor(message: string) {
-		super(message);
+export class WorkerLostError extends ReelError {
+	constructor(reason: string) {
+		super('E34', [reason]);
 		this.name = 'WorkerLostError';
 	}
 }
@@ -142,6 +145,7 @@ interface Resolved {
 	helloTimeoutMs: number;
 	hardwareAcceleration: HardwareAcceleration;
 	backwardSeek: BackwardSeek;
+	keepFrames: number;
 	fetch: typeof fetch | undefined;
 	fetchInit: FetchInit | null;
 	handoffs: 'auto' | 'manual';
@@ -163,7 +167,11 @@ type SessionEvent = 'worker-lost' | 'mode';
 export class ReelSession {
 	readonly logger: ReelLogger | null;
 	/** @internal */
-	readonly defaults: { hardwareAcceleration: HardwareAcceleration; backwardSeek: BackwardSeek };
+	readonly defaults: {
+		hardwareAcceleration: HardwareAcceleration;
+		backwardSeek: BackwardSeek;
+		keepFrames: number;
+	};
 
 	#options: Resolved;
 	#cache: SourceCache | null = null;
@@ -195,6 +203,7 @@ export class ReelSession {
 			hardwareAcceleration:
 				options.hardwareAcceleration ?? (isAndroid() ? 'prefer-software' : 'prefer-hardware'),
 			backwardSeek: options.backwardSeek ?? 'resync',
+			keepFrames: options.keepFrames ?? 0,
 			fetch: options.fetch,
 			fetchInit: options.fetchInit ?? null,
 			handoffs: options.handoffs ?? 'auto',
@@ -204,7 +213,8 @@ export class ReelSession {
 		};
 		this.defaults = {
 			hardwareAcceleration: this.#options.hardwareAcceleration,
-			backwardSeek: this.#options.backwardSeek
+			backwardSeek: this.#options.backwardSeek,
+			keepFrames: this.#options.keepFrames
 		};
 		const persist = options.persist ?? true;
 		this.#store = !persist
@@ -455,7 +465,7 @@ export class ReelSession {
 			h.worker.terminate();
 			h.remotes.clear();
 			for (const pending of h.prefetches.values()) {
-				pending.reject(new WorkerLostError(message('E34', 'E4')));
+				pending.reject(new WorkerLostError('E4'));
 			}
 			h.prefetches.clear();
 		}
@@ -582,7 +592,7 @@ export class ReelSession {
 			const strict = this.#options.mode === 'worker';
 			const unavailable = (reason: string): null => {
 				log(this.logger, 'warn', 'W1', reason);
-				if (strict) throw new WorkerLostError(message('E34', reason));
+				if (strict) throw new WorkerLostError(reason);
 				this.#settle('main');
 				return null;
 			};
@@ -664,7 +674,7 @@ export class ReelSession {
 				h.prefetches.delete(msg.req);
 				break;
 			case 'prefetch-error':
-				h.prefetches.get(msg.req)?.reject(new Error(msg.message));
+				h.prefetches.get(msg.req)?.reject(fromWire(msg));
 				h.prefetches.delete(msg.req);
 				break;
 			case 'cached':
@@ -692,7 +702,7 @@ export class ReelSession {
 		for (const remote of h.remotes.values()) remote.workerDied(reason);
 		h.remotes.clear();
 		for (const pending of h.prefetches.values()) {
-			pending.reject(new WorkerLostError(message('E34', reason)));
+			pending.reject(new WorkerLostError(reason));
 		}
 		h.prefetches.clear();
 		for (const read of h.reads.values()) read(null);
@@ -745,7 +755,9 @@ class RemoteReel implements ReelBackend {
 		queue: null,
 		reopens: 0,
 		backwardSeek: 'resync',
-		stats: { configures: 0, decodes: 0, dropped: 0, displayed: 0 }
+		keepFrames: 0,
+		kept: 0,
+		stats: { configures: 0, decodes: 0, dropped: 0, displayed: 0, reused: 0 }
 	};
 
 	constructor(
@@ -760,6 +772,7 @@ class RemoteReel implements ReelBackend {
 		this.#id = id;
 		this.#options = options;
 		this.#diag.backwardSeek = options.backwardSeek ?? 'resync';
+		this.#diag.keepFrames = options.keepFrames ?? 0;
 		this.ready = new Promise<void>((resolve, reject) => {
 			this.#resolveReady = resolve;
 			this.#rejectReady = reject;
@@ -772,6 +785,7 @@ class RemoteReel implements ReelBackend {
 			url,
 			hardwareAcceleration: options.hardwareAcceleration,
 			backwardSeek: options.backwardSeek,
+			keepFrames: options.keepFrames,
 			wantProgress: !!options.onProgress
 		} as ToWorker);
 	}
@@ -783,14 +797,21 @@ class RemoteReel implements ReelBackend {
 				this.#setState('ready');
 				this.#settleReady();
 				break;
-			case 'ready-error':
-				this.#setState('failed', new Error(msg.message));
-				this.#settleReady(new Error(msg.message));
+			case 'ready-error': {
+				const error = fromWire(msg);
+				this.#setState('failed', error);
+				this.#settleReady(error);
 				this.#handle.remotes.delete(this.#id);
 				break;
+			}
 			case 'state':
 				if (msg.state === 'failed')
-					this.#setState('failed', msg.message ? new Error(msg.message) : fail('E8'));
+					this.#setState(
+						'failed',
+						msg.message
+							? fromWire({ message: msg.message, code: msg.code, values: msg.values })
+							: fail('E8')
+					);
 				break;
 			case 'frame': {
 				const frame = msg.frame;
@@ -820,7 +841,7 @@ class RemoteReel implements ReelBackend {
 	}
 
 	workerDied(reason: string): void {
-		this.#settleReady(new WorkerLostError(message('E34', reason)));
+		this.#settleReady(new WorkerLostError(reason));
 	}
 
 	#settleReady(error?: Error): void {

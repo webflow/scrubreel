@@ -14,8 +14,8 @@ import {
 	installFakeWebCodecs,
 	rangeServer,
 	settle,
-	type FakeReel,
-	type FakeVideoFrame
+	FakeVideoFrame,
+	type FakeReel
 } from './testing';
 
 let cache: SourceCache;
@@ -78,6 +78,11 @@ describe('readiness', () => {
 		body.finish();
 		const af = new ReelDecoder(url, { process: () => {} }, { cache });
 		await expect(af.ready).rejects.toThrow(/E5\b/);
+		await expect(af.ready).rejects.toMatchObject({
+			name: 'ReelError',
+			code: 'E5',
+			values: [file.header.codec]
+		});
 		expect(af.state).toBe('failed');
 	});
 });
@@ -236,6 +241,115 @@ describe('seeking', () => {
 		expect(decoder.fed.length).toBe(fed);
 		decoder.deliver();
 		expect(frames).toEqual([3, 5]);
+	});
+});
+
+describe('keepFrames', () => {
+	/** A decoder that keeps `keepFrames` frames, with a copier and a logger the test can read. */
+	async function keeping(keepFrames: number, copy?: (frame: VideoFrame) => VideoFrame) {
+		const file = fakeReel({ frameCount: 12, gop: 4, frameLen: 100 });
+		const url = `test://af/frame/${urls++}`;
+		const body = controlledBody(file.bytes);
+		cache.openWith(url, undefined, body.input, goodTail(file));
+		body.finish();
+		const frames: number[] = [];
+		const copies: FakeVideoFrame[] = [];
+		const warned: unknown[][] = [];
+		const af = new ReelDecoder(
+			url,
+			{ process: (frame) => frames.push(frame.timestamp / 41708), keepFrames },
+			{
+				cache,
+				logger: { warn: (...said) => warned.push(said) },
+				copy:
+					copy ??
+					((frame) => {
+						const one = new FakeVideoFrame(frame.timestamp);
+						copies.push(one);
+						return one as unknown as VideoFrame;
+					})
+			}
+		);
+		await af.ready;
+		return { af, decoder: FakeVideoDecoder.last, frames, copies, warned, url };
+	}
+	const fed = (decoder: FakeVideoDecoder) => decoder.fed.map((f) => f.timestamp / 41708);
+
+	it('steps back through the frames a walk decoded without decoding them again', async () => {
+		const { af, decoder, frames } = await keeping(4); // keys at 0, 4, 8
+		af.setFrame(7);
+		expect(fed(decoder)).toEqual([4, 5, 6, 7]);
+		for (const index of [6, 5, 4]) af.setFrame(index);
+		expect(frames).toEqual([7, 6, 5, 4]);
+		expect(fed(decoder)).toEqual([4, 5, 6, 7]);
+		expect(af.diagnostics.stats.reused).toBe(3);
+		// And forward again over what is kept: still nothing to decode.
+		af.setFrame(6);
+		expect(frames.at(-1)).toBe(6);
+		expect(fed(decoder)).toEqual([4, 5, 6, 7]);
+		expect(af.diagnostics.kept).toBe(4);
+	});
+
+	it('keeps at most keepFrames, the ones nearest the latest request', async () => {
+		const { af, decoder, copies } = await keeping(2);
+		af.setFrame(7);
+		// Only the last two frames of the walk are copied: 6 and 7.
+		expect(copies).toHaveLength(2);
+		af.setFrame(6);
+		af.setFrame(3);
+		expect(fed(decoder)).toEqual([4, 5, 6, 7, 0, 1, 2, 3]);
+		expect(af.diagnostics.kept).toBe(2);
+		// 6 and 7 gave way to 2 and 3, and were closed.
+		expect(copies.filter((c) => c.closed)).toHaveLength(2);
+		af.setFrame(2);
+		expect(af.diagnostics.stats.reused).toBe(2);
+	});
+
+	it('waits for a frame the walk still owes, instead of walking to it again', async () => {
+		FakeVideoDecoder.mode = 'queue';
+		const { af, decoder, frames } = await keeping(4);
+		af.setFrame(7);
+		af.setFrame(6); // 6 is queued behind 4 and 5 already
+		expect(fed(decoder)).toEqual([4, 5, 6, 7]);
+		decoder.deliver();
+		// 6 lands and is shown; 7, asked for before it, is not, but it is kept.
+		expect(frames).toEqual([6]);
+		af.setFrame(7);
+		expect(frames).toEqual([6, 7]);
+		expect(fed(decoder)).toEqual([4, 5, 6, 7]);
+	});
+
+	it('feeds as before when it keeps nothing, and copies nothing', async () => {
+		FakeVideoDecoder.mode = 'queue';
+		const copy = vi.fn();
+		const { af, decoder } = await keeping(0, copy);
+		af.setFrame(7);
+		af.setFrame(6);
+		expect(fed(decoder)).toEqual([4, 5, 6, 7, 4, 5, 6]);
+		decoder.deliver();
+		expect(copy).not.toHaveBeenCalled();
+		expect(af.diagnostics).toMatchObject({ keepFrames: 0, kept: 0 });
+	});
+
+	it('turns keeping off when a frame cannot be copied, and says so once', async () => {
+		const { af, decoder, frames, warned, url } = await keeping(4, () => {
+			throw new Error('no OffscreenCanvas');
+		});
+		af.setFrame(7);
+		af.setFrame(6);
+		expect(frames).toEqual([7, 6]);
+		expect(fed(decoder)).toEqual([4, 5, 6, 7, 4, 5, 6]);
+		expect(warned).toHaveLength(1);
+		expect(warned[0].slice(0, 2)).toEqual(['W18', url]);
+		expect(af.diagnostics.keepFrames).toBe(0);
+	});
+
+	it('closes every kept copy on dispose', async () => {
+		const { af, copies } = await keeping(4);
+		af.setFrame(7);
+		expect(copies).toHaveLength(4);
+		af.dispose();
+		expect(copies.every((c) => c.closed)).toBe(true);
 	});
 });
 

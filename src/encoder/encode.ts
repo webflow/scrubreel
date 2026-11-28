@@ -4,15 +4,17 @@ import { basename, join } from 'node:path';
 import type { ReelMarker } from '../container';
 import type { ReelCodec, ReelManifest } from '../manifest';
 import { AV1_CRF_OFFSET, CODECS, ENCODER_NAMES } from './codecs';
-import { availableEncoders, countFrames, resolveTools } from './ffmpeg';
+import { availableEncoders, countFrames, probeStream, resolveTools } from './ffmpeg';
 import { buildManifest, writeManifest } from './manifest';
 import {
+	checkRegions,
 	muxReel,
 	requireMp4box,
 	resolveRange,
 	scaleRange,
 	type ColorRange,
-	type RangeMode
+	type RangeMode,
+	type RegionOfInterest
 } from './mux';
 import { portraitFilter, renderPosters } from './posters';
 import { createRunner, silentLogger, type Logger } from './runner';
@@ -64,6 +66,13 @@ export interface LadderOptions {
 	alignKeyframes?: boolean;
 	/** Sources carry alpha: encode stacked color-over-matte frames and PNG posters. */
 	alpha?: 'stacked';
+	/**
+	 * Parts of the frame to give more bits, or fewer, on every h264 and h265 rung. The portrait
+	 * rung gets each region where the centered crop puts it, and none that falls outside the crop.
+	 * SVT-AV1 ignores regions, so the AV1 rungs are encoded without them, with a warning to `log`.
+	 * See `RegionOfInterest`.
+	 */
+	roi?: RegionOfInterest[];
 	/** JPEG `-q:v`. Default 5. */
 	posterQuality?: number;
 	/** `?v=<hash8>` on every manifest file name. Default true. */
@@ -98,6 +107,27 @@ export const DEFAULT_WIDTHS = [1800, 1280, 960];
 export const DEFAULT_GOPS = [10, 8, 6];
 export const DEFAULT_CRF = 26;
 
+/**
+ * `regions`, given as fractions of a `sourceWidth`×`sourceHeight` frame, as fractions of the
+ * centered full-height crop the portrait rung is cut to. A region outside the crop is dropped.
+ */
+export function portraitRegions(
+	regions: RegionOfInterest[],
+	sourceWidth: number,
+	sourceHeight: number,
+	portrait: { width: number; height: number }
+): RegionOfInterest[] {
+	const kept = Math.min(1, ((sourceHeight / sourceWidth) * portrait.width) / portrait.height);
+	const offset = (1 - kept) / 2;
+	const out: RegionOfInterest[] = [];
+	for (const r of regions) {
+		const from = Math.max(0, (r.x - offset) / kept);
+		const to = Math.min(1, (r.x + r.w - offset) / kept);
+		if (to > from) out.push({ ...r, x: from, w: to - from });
+	}
+	return out;
+}
+
 /** The GOP paired with a width; the last GOP repeats for any width past the list. */
 export function gopFor(width: number, widths: number[], gops: number[]): number {
 	const i = widths.indexOf(width);
@@ -128,6 +158,8 @@ export async function encodeLadder(options: LadderOptions): Promise<LadderResult
 	if (new Set(options.reels.map((r) => r.id)).size !== options.reels.length) {
 		throw new Error('reel ids must be unique');
 	}
+	const roi = options.roi?.length ? options.roi : undefined;
+	if (roi) checkRegions(roi);
 
 	if (!dryRun) requireMp4box();
 	const tools = await resolveTools({ ffmpeg: options.ffmpeg, ffprobe: options.ffprobe });
@@ -138,6 +170,9 @@ export async function encodeLadder(options: LadderOptions): Promise<LadderResult
 		const missing = codecs.filter((c) => !have.has(ENCODER_NAMES[c]));
 		for (const c of missing) log.warn(`skipping ${c}: this ffmpeg has no ${ENCODER_NAMES[c]}`);
 		codecs = codecs.filter((c) => have.has(ENCODER_NAMES[c]));
+	}
+	if (roi && codecs.includes('av1')) {
+		log.warn('roi: SVT-AV1 ignores regions of interest, so the av1 rungs are encoded without them');
 	}
 
 	await mkdir(options.out, { recursive: true });
@@ -252,6 +287,7 @@ export async function encodeLadder(options: LadderOptions): Promise<LadderResult
 							markers: markersFor(reel),
 							alignKeyframes: options.alignKeyframes,
 							alpha: options.alpha,
+							roi,
 							tools,
 							runner,
 							tmpDir: tmp,
@@ -268,6 +304,14 @@ export async function encodeLadder(options: LadderOptions): Promise<LadderResult
 			const { width, height } = options.portrait;
 			const gop = options.portrait.gop ?? gops[gops.length - 1];
 			for (const reel of options.reels) {
+				let cropped: RegionOfInterest[] | undefined;
+				if (roi) {
+					const size = await probeStream(tools.ffprobe, reel.source, ['width', 'height']);
+					cropped = portraitRegions(roi, Number(size.width), Number(size.height), {
+						width,
+						height
+					});
+				}
 				const intermediate = intermediateName(join(tmp, `${reel.id}-portrait.mp4`));
 				log.info(`→ ${reel.id}: portrait ${width}x${height} centered crop`);
 				await runner.ffmpeg(
@@ -293,6 +337,7 @@ export async function encodeLadder(options: LadderOptions): Promise<LadderResult
 						markers: markersFor(reel),
 						alignKeyframes: options.alignKeyframes,
 						alpha: options.alpha,
+						roi: cropped,
 						tools,
 						runner,
 						tmpDir: tmp,

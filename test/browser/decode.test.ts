@@ -77,6 +77,58 @@ describe.skipIf(!url)('decoding in Chromium', () => {
 	}
 });
 
+describe.skipIf(!url)('keepFrames', () => {
+	/** Each frame shown, read back through a 2D canvas. */
+	function reader() {
+		const canvas = new OffscreenCanvas(64, 36);
+		const context = canvas.getContext('2d', { willReadFrequently: true })!;
+		const pixels = new Map<number, Uint8ClampedArray>();
+		return {
+			pixels,
+			onFrame: (frame: VideoFrame, index: number) => {
+				context.drawImage(frame, 0, 0, 64, 36);
+				pixels.set(index, context.getImageData(0, 0, 64, 36).data);
+			}
+		};
+	}
+
+	for (const mode of ['worker', 'main'] as const) {
+		it(`steps back through a walk's frames without decoding them, in ${mode} mode`, async () => {
+			const kept = reader();
+			const session = createSession({ mode, logger: null, persist: false, keepFrames: 4 });
+			const reel = session.open(url!, { onFrame: kept.onFrame });
+			await reel.ready;
+			reel.setFrame(7);
+			await until(() => reel.shownFrame === 7);
+			const walked = (await reel.inspect()).stats.decodes;
+			for (const index of [6, 5, 4]) {
+				reel.setFrame(index);
+				await until(() => reel.shownFrame === index);
+			}
+			const diag = await reel.inspect();
+			expect(diag.mode).toBe(mode);
+			expect(diag.stats.decodes).toBe(walked);
+			expect(diag.stats.reused).toBe(3);
+			expect(diag.kept).toBe(4);
+
+			// A kept frame looks like the same frame decoded afresh.
+			const fresh = reader();
+			const plain = createSession({ mode, logger: null, persist: false });
+			const other = plain.open(url!, { onFrame: fresh.onFrame });
+			await other.ready;
+			other.setFrame(5);
+			await until(() => other.shownFrame === 5);
+			const a = kept.pixels.get(5)!;
+			const b = fresh.pixels.get(5)!;
+			let worst = 0;
+			for (let i = 0; i < a.length; i++) worst = Math.max(worst, Math.abs(a[i] - b[i]));
+			expect(worst).toBeLessThanOrEqual(2);
+			session.dispose();
+			plain.dispose();
+		});
+	}
+});
+
 describe.skipIf(!url)('WebGL sink', () => {
 	it('draws an opaque reel', async () => {
 		const canvas = document.createElement('canvas');

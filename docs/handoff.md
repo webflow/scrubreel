@@ -81,7 +81,12 @@ with no library code at parse time:
 		function startReelHandoff(url) {
 			if (typeof VideoDecoder === 'undefined') return; // nothing will read it
 			var c = new AbortController();
-			var body = fetch(url, { signal: c.signal, priority: 'high' });
+			var body = fetch(url, {
+				signal: c.signal,
+				priority: 'high',
+				// Sent uncompressed by a host that compresses plain answers. Same origin only.
+				headers: { Range: 'bytes=0-' }
+			});
 			var tail = fetch(url, {
 				signal: c.signal,
 				headers: { Range: 'bytes=-65536' },

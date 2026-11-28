@@ -1,6 +1,6 @@
 import type { ProgressTarget, Reel, ReelOptions } from './handle';
-import { consoleLogger, fail, log, type ReelLogger } from './log';
-import type { ReelManifest } from './manifest';
+import { consoleLogger, fail, log, ReelError, type ReelLogger } from './log';
+import type { ReelCodec, ReelManifest } from './manifest';
 import { pickReel, type PickedReel, type PickReelOptions } from './pick';
 import { DEFAULT_MAX_ACTIVE, ReelPool, type PoolHandle, type ReelPoolOptions } from './pool';
 import { createCanvasSink, loadWebGLSink, type CanvasSink, type CanvasSinkOptions } from './sink';
@@ -105,6 +105,7 @@ interface Entry {
 	attached: ReelOptions['onFrame'] | null;
 	handle: PoolHandle | null;
 	picked: PickedReel | null;
+	refused: Set<ReelCodec>;
 	added: boolean;
 	progress: number;
 	watching: Array<() => void>;
@@ -169,6 +170,8 @@ export class Scrubreel {
 	#order: string[] = [];
 	#offs: Array<() => void> = [];
 	#logger: ReelLogger | null;
+	#ladder: string | ReelManifest;
+	#pick: PickReelOptions | undefined;
 	#sinkFor: (canvas: HTMLCanvasElement, own?: CanvasSinkOptions) => CanvasSink;
 	#manual: boolean;
 	#frame = 0;
@@ -184,6 +187,8 @@ export class Scrubreel {
 		const unpickable = manifest === undefined ? list.findIndex((input) => !input.url) : -1;
 		if (unpickable >= 0) throw fail('E13', keys[unpickable]);
 		const ladder = manifest as string | ReelManifest;
+		this.#ladder = ladder;
+		this.#pick = pick;
 		const boxes = toElements(wrapper);
 		if (boxes.length > 0 && boxes.length !== list.length) {
 			throw fail('E14', boxes.length, list.length);
@@ -217,6 +222,10 @@ export class Scrubreel {
 				if (!entry) return;
 				for (const off of entry.watching) off();
 				entry.watching.length = 0;
+			}),
+			this.#pool.on('fail', (id, error) => {
+				const entry = this.#entries.get(id);
+				if (entry && error instanceof ReelError && error.code === 'E5') this.#repick(entry);
 			})
 		);
 
@@ -246,6 +255,7 @@ export class Scrubreel {
 				attached: null,
 				handle: null,
 				picked: null,
+				refused: new Set(),
 				added: false,
 				progress: input.progress ?? 0,
 				watching: []
@@ -433,6 +443,27 @@ export class Scrubreel {
 		entry.added = true;
 		if (entry.attached) entry.handle = this.#pool.attach(entry.key, entry.attached);
 		if (!this.#manual) this.#sync();
+	}
+
+	#repick(entry: Entry): void {
+		const picked = entry.picked;
+		const codec = picked?.variant?.codec;
+		if (!picked || !codec || this.#disposed) return;
+		entry.refused.add(codec);
+		log(this.#logger, 'warn', 'W16', entry.key, picked.url, codec);
+		const options = { ...this.#pick, ...entry.input.pick };
+		const codecs = (options.codecs ?? picked.support.codecs).filter((c) => !entry.refused.has(c));
+		pickReel(this.#ladder, entry.input.id, { ...options, codecs }).then(
+			(next) => {
+				if (this.#disposed || entry.picked !== picked) return;
+				this.#pool.remove(entry.key);
+				entry.added = false;
+				entry.handle = null;
+				entry.picked = next;
+				if (next.url) this.#add(entry, next.url);
+			},
+			(error: unknown) => log(this.#logger, 'error', 'W13', error)
+		);
 	}
 
 	#sync(): void {

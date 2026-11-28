@@ -21,8 +21,8 @@ import type { ReelSession } from './session';
 import { createCanvasSink, type CanvasFit, type CanvasSink } from './sink';
 
 /**
- * Of the inherited `ReelOptions`, only `initialProgress`, `hardwareAcceleration` and
- * `backwardSeek` are used, and only when the composable opens `url` itself.
+ * Of the inherited `ReelOptions`, only `initialProgress`, `hardwareAcceleration`, `backwardSeek`
+ * and `keepFrames` are used, and only when the composable opens `url` itself.
  */
 export interface UseReelOptions extends Omit<ReelOptions, 'onFrame'> {
 	/**
@@ -135,7 +135,8 @@ export function useReel(options: MaybeRefOrGetter<UseReelOptions>): UseReelResul
 			onFrame: sink.onFrame,
 			initialProgress: o.initialProgress,
 			hardwareAcceleration: o.hardwareAcceleration,
-			backwardSeek: o.backwardSeek
+			backwardSeek: o.backwardSeek,
+			keepFrames: o.keepFrames
 		});
 		reel.value = opened;
 		state.value = opened.state;
@@ -159,6 +160,7 @@ export function useReel(options: MaybeRefOrGetter<UseReelOptions>): UseReelResul
 				o.session,
 				o.hardwareAcceleration,
 				o.backwardSeek,
+				o.keepFrames,
 				o.pool,
 				o.reels,
 				o.reelId

@@ -17,7 +17,10 @@ header. Two hosts are known to get this wrong:
 
 - Vite's static middleware answers the suffix form with the _first_ N bytes.
   The `@webflow/scrubreel/vite` plugin exists for this; use it in `vite dev` and
-  `vite preview`.
+  `vite preview`. Without it, the player asks again from the explicit offset
+  the answer's size gives. That works, at one more request per reel, and the
+  console says so once per host (`W17`). Any host that misreads only the
+  suffix form gets the same second ask.
 - Cloudflare Workers Static Assets answers `200` with the whole file for any
   Range. Put the bytes somewhere that serves real 206s (R2 does), or run a
   Worker ahead of the assets for the `.reel` paths alone and cut the span out
@@ -33,9 +36,10 @@ without asking the host again.
 curl -s -o /dev/null -D - -H 'Range: bytes=-65536' https://media.example.com/reels/hero-1280-h265.reel | head -8
 ```
 
-Or let the CLI do both probes and read the verdicts. It sends no `Origin` and
-asks only with Range, so it sees neither a CORS policy nor compression of the
-unranged body; the console warning above names those:
+Or let the CLI do the probes and read the verdicts. When the suffix form comes
+back with the wrong span, it also tries the second ask the player would make.
+It sends no `Origin` and asks only with Range, so it sees neither a CORS policy
+nor compression of a plain answer; the console warning above names those:
 
 ```bash
 scrubreel check https://media.example.com/reels/hero-1280-h265.reel
@@ -47,6 +51,12 @@ encoding makes `Content-Length` disagree with the size the header tail
 declared: the one case where writing into a final-size buffer would corrupt
 silently, so the loader refuses the progressive buffer by design. CDNs skip
 on-the-fly compression for octet-stream, which is the reason for the type.
+
+A reel on the page's own origin is asked for with `Range: bytes=0-`, and a
+browser asks for a ranged answer uncompressed (`Accept-Encoding: identity`).
+So a host that compresses only plain answers, as GitHub Pages does for
+octet-stream, still serves the reel in pieces. A reel on another origin is
+asked for without Range, so that host must not compress it.
 
 **CORS, when the bytes are on another origin.**
 
