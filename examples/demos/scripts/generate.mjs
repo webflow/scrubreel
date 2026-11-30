@@ -21,6 +21,8 @@ import { encodeLadder, readReelHeader, resolveFfmpeg } from '@webflow/scrubreel/
 
 const force = process.argv.includes('--force');
 const forceProduct = force || process.argv.includes('--product');
+// `--product` alone touches only the product, which needs none of the clips.
+const productOnly = forceProduct && !force;
 const log = { info: (m) => console.log(m), warn: (m) => console.warn(m) };
 mkdirSync('public', { recursive: true });
 const ffmpeg = await resolveFfmpeg();
@@ -33,8 +35,9 @@ const REELS = ['solar', 'rail', 'oil', 'urban'];
 const SOURCE = process.env.SOURCE_REELS ? resolve(process.env.SOURCE_REELS) : null;
 // The main ladder is cut from the masters, and its markers from their headers,
 // so the clips are needed for either and for nothing else.
-const needsLadder = force || !existsSync('public/reels/manifest.json');
-const needsMasters = needsLadder || REELS.some((id) => !existsSync(`public/${id}.mp4`));
+const needsLadder = !productOnly && (force || !existsSync('public/reels/manifest.json'));
+const needsMasters =
+	needsLadder || (!productOnly && REELS.some((id) => !existsSync(`public/${id}.mp4`)));
 if (needsMasters && !(SOURCE && existsSync(SOURCE))) {
 	console.error(
 		`no reels at ${SOURCE ?? 'SOURCE_REELS'}\n` +
@@ -125,7 +128,8 @@ const render = (out, args) => {
 };
 // An alpha source: a product, since none of the clips carry alpha and the demo
 // is about what the sink does with a matte, not what is under it. A device,
-// the skyline reel on its screen, floating and tilting over its own shadow on
+// a drawn gradient on its screen (no stock footage, so the committed ladder is
+// all ours), floating and tilting over its own shadow on
 // transparency, six seconds long: a 4:5 frame that fills half a screen. The
 // device is 300 by 576, short enough that the HUD in the corner of the screen
 // stands clear of its foot, and its screen is that less a 12 px bezel.
@@ -134,12 +138,14 @@ const rounded = (r) =>
 const keep = "r='r(X,Y)':g='g(X,Y)':b='b(X,Y)'";
 const bob = '10*sin(2*PI*t/6)';
 render('public/product.mov', [
+	'-f',
+	'lavfi',
 	'-i',
-	'public/urban.mp4',
+	'gradients=s=276x552:r=30:d=6:n=3:c0=0x1b2a6b:c1=0x3fb6c9:c2=0xf2a65a:type=linear:speed=0.015:seed=7',
 	'-filter_complex',
 	[
-		// The screen: a portrait crop of the footage behind rounded corners.
-		`[0:v]trim=duration=6,setpts=PTS-STARTPTS,crop=w='ih*276/552':h=ih,scale=276:552,format=rgba,geq=${keep}:a='${rounded(36)}'[screen]`,
+		// The screen: the gradient behind rounded corners.
+		`[0:v]format=rgba,geq=${keep}:a='${rounded(36)}'[screen]`,
 		// The body: a dark slab, rounder still.
 		`color=c=0x14181e:s=300x576:d=6:r=30,format=rgba,geq=${keep}:a='${rounded(46)}'[body]`,
 		// Screen into body, room around it for the tilt and the shadow, then the tilt.
