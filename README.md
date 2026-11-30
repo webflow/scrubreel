@@ -198,9 +198,8 @@ ScrollTrigger.create({
 Lenis needs nothing: it moves the real scroll offset, so `bindScroll` follows
 it as it is.
 
-The runnable version of all this is `examples/demos`, live at
-[scrubreel-demos.joshgkirk.workers.dev](https://scrubreel-demos.joshgkirk.workers.dev)
-(locally: `cd examples/demos && pnpm media && pnpm dev`). It is one page with
+The runnable version of all this is `examples/demos` (a hosted version is
+coming soon; locally: `cd examples/demos && pnpm media && pnpm dev`). It is one page with
 two pickers. Pick what drives the reel (GSAP ScrollTrigger, Lenis,
 `<scrub-reel>`, three.js, React, Vue, Svelte, native infinite scroll) and pick
 a feature (markers, the pool, alpha, the persistent cache, progressive loading,
