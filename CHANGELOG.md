@@ -5,6 +5,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-14
+
+### Changed
+
+- The README says a hosted demo is coming soon, in place of a link to one.
+
+## [0.1.3] - 2026-11-28
+
 ### Added
 
 - **`keepFrames`: a step back onto a frame already decoded costs nothing.** A
