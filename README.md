@@ -497,9 +497,11 @@ pnpm test:browser # the built package in Playwright Chromium (AV1)
 pnpm check:pkg    # publint + arethetypeswrong
 ```
 
-Releases are tags carrying `dist/` (`node scripts/release.mjs x.y.z`, which
-also sets the guide's `library-version` and the install line above); `main`
-stays dist-free.
+A release is a pull request, then a publish.
+`node scripts/release.mjs prepare x.y.z` commits the version, the guide's
+`library-version` too, to a branch of its own. Once that is merged,
+`node scripts/release.mjs publish` puts `main` on npm and tags it. `main` stays
+dist-free.
 
 ## License
 

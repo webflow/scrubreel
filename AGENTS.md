@@ -14,13 +14,14 @@ The container and the decode strategy derive from Active Theory's activeframe (M
 
 ```bash
 pnpm install
-pnpm build         # tsdown -> dist/ (not committed; `pnpm publish` builds it first)
+pnpm build         # tsdown -> dist/ (not committed; `npm publish` builds it first)
 pnpm check         # tsc, browser and node configs
 pnpm lint          # prettier --check .
 pnpm test          # unit + encoder + vite + docs projects
 pnpm test:browser  # the built package in Playwright Chromium (needs ffmpeg with libsvtav1)
 pnpm check:pkg     # publint + are-the-types-wrong
-node scripts/release.mjs x.y.z   # from a clean main: verify, bump, changelog, publish to npm, commit, tag
+node scripts/release.mjs prepare x.y.z   # from a clean main: verify, bump and commit on a release-x.y.z branch, for a pull request
+node scripts/release.mjs publish         # once that is merged, from a clean main: verify, publish to npm, tag
 ```
 
 Node 22.12 or later, pnpm 11. The encoder tests need `ffmpeg` and `ffprobe` on PATH; a codec whose encoder this ffmpeg lacks is skipped. An SVT-AV1 that refuses frames under 64 px tall (Homebrew's ffmpeg 7.1 ships one) fails `test/encoder/ladder.test.ts` and the browser project's setup, whose test clip is 64×36; CI installs a static ffmpeg 8.1, which accepts it.
@@ -67,5 +68,5 @@ Elsewhere: `docs/` (`encoder.md`, `hosting.md` and `handoff.md` ship in the pack
 - **The README is the reference** and ships with the package. When behavior changes, change it, the relevant `docs/` file and `skills/scrubreel/` together. `test/docs/guide.test.ts` holds the guide to the code: every path, command, flag, export and default it names has to exist.
 - **A prompt in `skills/scrubreel/assets/prompts.json` gets its `proven` date only after it has been run** by a fresh agent with only the published package. `evals/` is how: `prepare.mjs` lays the projects out, `grade.mjs` grades what the agent leaves.
 - Tabs, single quotes, 100 columns: `pnpm format`.
-- `main` stays free of `dist/`. Releases are tags.
+- `main` stays free of `dist/`. Releases publish to npm.
 - A git install downloads the tag's archive, so `.gitattributes` export-ignores every tracked path that `files` does not ship. A new top-level file goes in one or the other; `test/docs/guide.test.ts` checks.
