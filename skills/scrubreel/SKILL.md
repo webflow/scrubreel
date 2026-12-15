@@ -3,7 +3,7 @@ name: scrubreel
 description: Scroll-scrubbed video with scrubreel. Covers encoding .reel files and their manifest, putting a reel on a page with new Scrubreel(), driving it from native scroll, GSAP ScrollTrigger, Lenis, React, Vue, Svelte or the scrub-reel element, hosting it so Range requests work, and verifying it. Use this whenever a project has scrubreel installed, or the user asks for video that scrubs or plays as the page scrolls, a frame or image sequence on scroll, a scrubbed hero, a product spin, or help with a reel that downloads whole before it plays, shows only its poster, or sits under its poster, even if they never name scrubreel. Read it before writing any of it; most of what goes wrong is quiet.
 license: MIT
 metadata:
-  library: scrubreel
+  library: '@webflow/scrubreel'
   library-version: '0.1.4'
 ---
 
@@ -173,7 +173,7 @@ Read the console first: the library warns as `[scrubreel] …` unless `logger: n
 
    Make sure the URL is the reel's: a mistyped path on a dev server answers with the index page, which reads as "Range ignored". The check sees how Range is answered and nothing else; compression and a cross-origin preflight show up only as the page's console warning.
 
-3. In the page, `await reels.ready`, which rejects if the manifest or the id is wrong. Then `reels.picked()` names a rung, and once the first frame has shown, `reels.reel()?.mode` is `'worker'` (`decodeMode()` from `scrubreel` says the same from the page's own code). `'main'` means the worker didn't load and decoding fell back to the main thread: see the bundler table in the README. To reach `reels` from a browser you drive, expose it in development only, so the built site doesn't carry it: `if (import.meta.env.DEV) window.reels = reels;` with Vite, `process.env.NODE_ENV !== 'production'` with webpack.
+3. In the page, `await reels.ready`, which rejects if the manifest or the id is wrong. Then `reels.picked()` names a rung, and once the first frame has shown, `reels.reel()?.mode` is `'worker'` (`decodeMode()` from `@webflow/scrubreel` says the same from the page's own code). `'main'` means the worker didn't load and decoding fell back to the main thread: see the bundler table in the README. To reach `reels` from a browser you drive, expose it in development only, so the built site doesn't carry it: `if (import.meta.env.DEV) window.reels = reels;` with Vite, `process.env.NODE_ENV !== 'production'` with webpack.
 4. Scroll to the end and back. The first and last frames show, the poster is gone after the first frame and nothing covers the canvas, and the console has no `[scrubreel]` warnings.
 5. With `prefers-reduced-motion: reduce` and no `smooth` set, the reel follows the scroll without easing. If the page should hold still instead, that is the page's call: `prefersReducedMotion()` from `@webflow/scrubreel/a11y`.
 6. At a phone's size (375×667, touch, held upright), `reels.picked()` names the portrait rung, and the picture isn't a blurred middle of the landscape one.

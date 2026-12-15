@@ -241,7 +241,7 @@ export function handoffSource(): string {
 			/* try the next */
 		}
 	}
-	throw new Error('scrubreel/vite: dist/handoff.js not found; build the package first');
+	throw new Error('@webflow/scrubreel/vite: dist/handoff.js not found; build the package first');
 }
 
 /**

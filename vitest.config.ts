@@ -26,7 +26,7 @@ export default defineConfig({
 				// The built package, in a real browser: `pnpm test:browser`.
 				plugins: [scrubreelRangePlugin({ dirs: ['test/browser/.cache'], prefix: '/reels/' })],
 				resolve: {
-					// Exact matches: a bare `scrubreel` prefix alias would swallow the sub-paths.
+					// Exact matches: a bare `@webflow/scrubreel` prefix alias would swallow the sub-paths.
 					alias: [
 						{
 							find: /^@webflow\/scrubreel\/element$/,

@@ -462,7 +462,7 @@ reason code, in `docs/messages.md`). Details in `docs/hosting.md`.
 
 |                                               |                                                                                                           |
 | --------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `scrubreel`                                   | `Scrubreel`, and the pieces under it: `pickReel`, `openReel`, `createCanvasSink`, `ReelPool`, the session |
+| `@webflow/scrubreel`                          | `Scrubreel`, and the pieces under it: `pickReel`, `openReel`, `createCanvasSink`, `ReelPool`, the session |
 | `@webflow/scrubreel/scroll`                   | `bindScroll`, `sectionProgress`, `smoothProgress`, `scrollTriggerVars`                                    |
 | `@webflow/scrubreel/a11y`                     | `attachKeyboard`, `prefersReducedMotion`, `onReducedMotionChange`                                         |
 | `@webflow/scrubreel/cues`                     | `cue`, `cueRange`, and the marker lookups `frameOf`, `markerAt`, `marker`                                 |

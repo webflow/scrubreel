@@ -16,7 +16,7 @@ test/browser/__screenshots__/
 examples/*/public/reels/
 examples/*/public/*.mp4
 
-# Local reel-throttle flag (scrubreel/vite)
+# Local reel-throttle flag (@webflow/scrubreel/vite)
 .scrubreel-throttle
 
 # Vite

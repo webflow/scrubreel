@@ -36,7 +36,7 @@ The demos' GSAP host runs GSAP 3, from npm (`examples/demos/package.json`). The 
 
 |                                                                       |                                                                                                                        |
 | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `index.ts`                                                            | The `scrubreel` entry. Nothing in it touches `window`, `Worker` or `VideoDecoder` at import time.                      |
+| `index.ts`                                                            | The `@webflow/scrubreel` entry. Nothing in it touches `window`, `Worker` or `VideoDecoder` at import time.             |
 | `scrubreel.ts`                                                        | `Scrubreel`: the whole pipeline behind one constructor (pick, pool, sink, poster).                                     |
 | `pool.ts`, `plan.ts`                                                  | `ReelPool`, the decoder budget, and its pure planner (`@webflow/scrubreel/plan`).                                      |
 | `session.ts`, `default-session.ts`                                    | `ReelSession`: the worker, the main-thread fallback, the byte cache; `configure`, `session`, `shutdown`, `decodeMode`. |

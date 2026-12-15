@@ -5,6 +5,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The guide, the README's entry points and the Vite plugin's error name the package as npm has it,
+  `@webflow/scrubreel`, where they said `scrubreel`. The library isn't on npm by its short name,
+  which anyone can publish.
+
 ## [0.1.4] - 2026-12-14
 
 ### Changed
