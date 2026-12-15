@@ -81,6 +81,7 @@ describe('SKILL.md', () => {
 	});
 
 	it('names the version of the library it was written for', () => {
+		expect(field('library')).toBe(pkg.name);
 		expect(field('library-version')).toBe(pkg.version);
 	});
 
@@ -367,6 +368,29 @@ describe('what the repository tells its readers', () => {
 	it('reads every document', () => {
 		expect(documents.map(([file]) => file)).toContain(join('skills', 'scrubreel', 'SKILL.md'));
 		expect(documents.map(([file]) => file)).toContain(join('docs', 'hosting.md'));
+	});
+
+	// npm has the family's packages under @webflow/ only, and anyone can publish
+	// the short names: an agent sent to one could install someone else's. The
+	// messages and doc comments in src/ ship too.
+	it('names the packages under their scope', () => {
+		const short = '(?:pjax-max|scrubreel|runway-scroll|viewlines|gridstone)';
+		const unscoped = new RegExp(
+			[
+				`\\b(?:from|import|require)\\s*\\(?\\s*['"\`]${short}(?=['"\`/])`,
+				`\\b(?:npm|pnpm|yarn|bun) (?:i|install|add)\\b[^\\n\`;,]*?\\s${short}(?![\\w/-])`,
+				`(?:unpkg\\.com|jsdelivr\\.net/npm|esm\\.sh|node_modules)/${short}(?![\\w-])`,
+				`(?<![\\w/@.-])${short}/\\w+`
+			].join('|'),
+			'g'
+		);
+		const source = readdirSync(join(root, 'src'), { recursive: true, encoding: 'utf8' })
+			.filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
+			.map((file) => [join('src', file), read(root, 'src', file)] as const);
+
+		expect(source.length).toBeGreaterThan(0);
+		for (const [file, text] of [...documents, ...source])
+			expect(text.match(unscoped), file).toBeNull();
 	});
 
 	it('names GSAP 3, if it names a version of GSAP at all', () => {

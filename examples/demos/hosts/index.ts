@@ -23,7 +23,7 @@ export const HOSTS: Host[] = [
 			draws: 'own',
 			label: 'React',
 			files: ['ReactReel.tsx'],
-			note: '<ScrubReel> from scrubreel/react owns the canvas and the decoder; the component feeds it a progress prop.',
+			note: '<ScrubReel> from @webflow/scrubreel/react owns the canvas and the decoder; the component feeds it a progress prop.',
 			maxSections: 4
 		},
 		() => import('./react').then((m) => m.mount)
@@ -34,7 +34,7 @@ export const HOSTS: Host[] = [
 			draws: 'own',
 			label: 'Vue',
 			files: ['VueReel.vue'],
-			note: 'A single-file component: <ScrubReel> from scrubreel/vue owns the canvas, with a progress ref bound to it.',
+			note: 'A single-file component: <ScrubReel> from @webflow/scrubreel/vue owns the canvas, with a progress ref bound to it.',
 			maxSections: 4
 		},
 		() => import('./vue').then((m) => m.mount)
@@ -56,7 +56,7 @@ export const HOSTS: Host[] = [
 			draws: 'wrapper',
 			label: 'Native infinite scroll',
 			files: ['loop.ts'],
-			note: 'The reels loop, from runway-scroll, a separate library: a box scrolls an empty runway four laps long, every offset is folded onto one lap, and the page is drawn there. The Fold and Runway panel in the box is runway-scroll/probe.',
+			note: 'The reels loop, from runway-scroll, a separate library: a box scrolls an empty runway four laps long, every offset is folded onto one lap, and the page is drawn there. The Fold and Runway panel in the box is @webflow/runway-scroll/probe.',
 			maxSections: 4
 		},
 		() => import('./loop').then((m) => m.mount)
